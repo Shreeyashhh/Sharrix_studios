@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Book Studio Session | Sharrix Studios</title>
+  <meta name="description" content="Reserve your music production, vocal recording, or mixing session at Sharrix Studios in Pimpri-Chinchwad." />
+  <link rel="icon" type="image/png" href="/logo2.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/css/main.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body style="min-height: 100vh; display: flex; flex-direction: column; justify-content: space-between; padding: 2.5rem 1rem;">
+
+  <div class="noise-overlay" aria-hidden="true"></div>
+  <div class="ambient-glow-orange glow-center" aria-hidden="true"></div>
+
+  <!-- Top Navigation Bar -->
+  <div class="container" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 2.5rem;">
+    <a href="/" class="btn btn-secondary btn-sm">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" x2="5" y1="12" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+      <span>Back to Sharrix Studios</span>
+    </a>
+
+    <a href="/">
+      <img src="/logo3.png" alt="Sharrix Studios" style="height: 2.2rem; width: auto;" />
+    </a>
+  </div>
+
+  <!-- Main Booking Container -->
+  <main class="container" style="max-width: 860px; width: 100%; margin: auto;">
+    
+    <div style="text-align: center; margin-bottom: 2.5rem;">
+      <span class="badge badge-orange" style="margin-bottom: 0.5rem;">RESERVATION SYSTEM</span>
+      <h1 style="font-size: clamp(2.2rem, 5vw, 3.4rem); font-weight: 800; color: var(--studio-dark);">
+        Book Your <span class="text-orange-gradient">Studio Session</span>
+      </h1>
+      <p style="font-size: 0.95rem; color: var(--studio-muted); max-width: 480px; margin: 0.5rem auto 0 auto;">
+        Select your service, choose a date & time slot. Confirming automatically saves your reservation in our calendar.
+      </p>
+    </div>
+
+    <div id="booking-wizard-page"></div>
+
+  </main>
+
+  <!-- Simple Footer -->
+  <footer style="text-align: center; font-size: 0.75rem; color: var(--studio-muted); font-family: monospace; padding-top: 3rem;">
+    &copy; 2026 SHARRIX STUDIOS &bull; SAME GAME, DIFFERENT LEVEL
+  </footer>
+
+  <script type="module">
+    import { BookingWizard } from '/js/booking.js';
+
+    // Parse URL query parameter for pre-selected service
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialService = urlParams.get('service') || 'Music Production';
+
+    new BookingWizard({
+      containerId: 'booking-wizard-page',
+      isModal: false,
+      initialService: initialService,
+    });
+  </script>
+
+</body>
+</html>

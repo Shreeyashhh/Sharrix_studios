@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Login | Sharrix Studios</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/png" href="/logo2.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/css/main.css" />
+  <link rel="stylesheet" href="/css/admin.css" />
+
+  <!-- Supabase JS Client via Official CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="admin-body">
+
+  <div class="admin-login-wrapper">
+    <div class="ambient-glow-orange glow-center" style="opacity: 0.15;" aria-hidden="true"></div>
+
+    <div class="admin-login-card">
+      <div style="margin-bottom: 2rem;">
+        <a href="/">
+          <img src="/logo3.png" alt="Sharrix Studios Logo" style="height: 2.8rem; margin: 0 auto 1rem auto;" />
+        </a>
+        <span class="admin-badge">ADMINISTRATIVE PORTAL</span>
+        <h1 style="font-size: 1.6rem; font-weight: 800; color: #FFFFFF; margin-top: 0.75rem;">
+          Sign In
+        </h1>
+        <p style="font-size: 0.82rem; color: var(--admin-text-muted); margin-top: 0.35rem;">
+          Authorized studio personnel only. All access logged.
+        </p>
+      </div>
+
+      <!-- Error Box -->
+      <div id="admin-login-error" style="display: none; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.3); color: #EF4444; padding: 0.75rem 1rem; border-radius: 8px; font-size: 0.82rem; margin-bottom: 1.25rem; text-align: left;"></div>
+
+      <form id="admin-login-form" style="display: flex; flex-direction: column; gap: 1.25rem; text-align: left;">
+        <div class="admin-form-group">
+          <label class="admin-form-label">Email Address</label>
+          <input type="email" name="email" class="admin-input" required placeholder="admin@sharrixstudios.com" value="admin@sharrixstudios.com" autocomplete="email" />
+        </div>
+
+        <div class="admin-form-group">
+          <label class="admin-form-label">Password</label>
+          <input type="password" name="password" class="admin-input" required placeholder="••••••••" autocomplete="current-password" />
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 0.5rem;">
+          <span>Sign In to Portal</span>
+          &rarr;
+        </button>
+      </form>
+
+      <!-- Tip for setup -->
+      <div style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--admin-border); font-size: 0.75rem; color: var(--admin-text-dim); text-align: left; line-height: 1.5;">
+        <strong style="color: var(--studio-orange);">Master Setup Account:</strong><br />
+        Email: <code style="color: #FFF;">admin@sharrixstudios.com</code><br />
+        Password: <code style="color: #FFF;">sharrix2026</code>
+      </div>
+
+      <div style="margin-top: 1.5rem; text-align: center;">
+        <a href="/" style="font-size: 0.8rem; color: var(--admin-text-muted); text-decoration: underline;">
+          &larr; Back to Public Website
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initAdminLogin } from '/js/admin/admin-auth.js';
+    initAdminLogin();
+  </script>
+</body>
+</html>

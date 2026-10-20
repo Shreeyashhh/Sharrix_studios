@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gallery | Sharrix Studios — Inside Our Production Suites & Vocal Booths</title>
+  <meta name="description" content="Take a visual tour inside Sharrix Studios: Neumann TLM 103 vocal booths, mixing consoles, and sound design rooms in Pimpri-Chinchwad." />
+  <link rel="icon" type="image/png" href="/logo2.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/css/main.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+  <div class="noise-overlay" aria-hidden="true"></div>
+  <div class="ambient-glow-orange glow-center" aria-hidden="true"></div>
+
+  <!-- Header -->
+  <header class="site-header scrolled">
+    <div class="container-wide header-container">
+      <a href="/" class="header-logo" aria-label="Sharrix Studios Home">
+        <img src="/logo3.png" alt="Sharrix Studios" />
+      </a>
+
+      <nav class="nav-desktop">
+        <a href="/" class="nav-link">Home</a>
+        <a href="/services.html" class="nav-link">Services</a>
+        <a href="/gallery.html" class="nav-link active">Gallery</a>
+        <span class="nav-link coming-soon">
+          <span>Academics</span>
+          <span class="pill-soon">SOON</span>
+        </span>
+        <span class="nav-link coming-soon">
+          <span>Distribution</span>
+          <span class="pill-soon">SOON</span>
+        </span>
+        <a href="/about-contact.html" class="nav-link">About & Contact</a>
+      </nav>
+
+      <div class="header-actions">
+        <a href="/booking.html" class="btn btn-primary btn-sm">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+          <span>Book Session</span>
+        </a>
+      </div>
+
+      <button class="mobile-menu-btn" id="mobile-menu-open" aria-label="Open Navigation Menu">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Drawer -->
+  <div class="mobile-drawer" id="mobile-drawer">
+    <div style="display: flex; justify-content: flex-end;">
+      <button class="social-circle-btn" id="mobile-menu-close" aria-label="Close Navigation Menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="mobile-nav-list">
+      <div style="text-align: center; margin-bottom: 1.5rem;">
+        <img src="/logo3.png" alt="Sharrix Studios" style="height: 2.4rem; margin: 0 auto;" />
+      </div>
+      <a href="/" class="mobile-nav-link">Home</a>
+      <a href="/services.html" class="mobile-nav-link">Services</a>
+      <a href="/gallery.html" class="mobile-nav-link active">Gallery</a>
+      <a href="/about-contact.html" class="mobile-nav-link">About & Contact</a>
+    </div>
+    <div>
+      <a href="/booking.html" class="btn btn-primary btn-lg" style="width: 100%;">Book Session</a>
+    </div>
+  </div>
+
+  <main style="padding-top: 7rem; padding-bottom: 4rem;">
+
+    <section class="section" style="border-top: none; padding-top: 2rem;">
+      <div class="container">
+        
+        <div class="section-header">
+          <span class="badge badge-white">INSIDE SHARRIX STUDIOS</span>
+          <h1 class="section-title">
+            Where The <br />
+            <span class="text-orange-gradient">Magic Happens</span>
+          </h1>
+          <p class="section-subtitle">
+            Take a visual tour inside our vocal booths, mixing desk, and production suite. Click any photo to view in high definition.
+          </p>
+        </div>
+
+        <!-- Gallery Grid -->
+        <div class="gallery-grid">
+          
+          <!-- Item 1 (Span 2x2) -->
+          <div class="gallery-item span-2-2" data-lightbox-src="/assets/hero.png" data-lightbox-caption="Control Room Atmosphere — Studio A">
+            <img src="/assets/hero.png" alt="Control Room Atmosphere" loading="lazy" />
+            <div class="gallery-overlay">
+              <div class="gallery-overlay-meta">
+                <div>
+                  <span class="badge badge-orange" style="margin-bottom: 0.35rem;">STUDIO A</span>
+                  <h3 style="font-size: 1.25rem; font-weight: 700; color: #FFFFFF;">Control Room Atmosphere</h3>
+                </div>
+                <div class="social-circle-btn" style="background: rgba(255,255,255,0.2); color: #FFFFFF; border: none;">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Item 2 -->
+          <div class="gallery-item" data-lightbox-src="/assets/console.png" data-lightbox-caption="Mixing Console & Outboard Gear — Audio Desk">
+            <img src="/assets/console.png" alt="Mixing Console & Outboard Gear" loading="lazy" />
+            <div class="gallery-overlay">
+              <div class="gallery-overlay-meta">
+                <div>
+                  <span class="badge badge-orange" style="margin-bottom: 0.35rem;">AUDIO DESK</span>
+                  <h3 style="font-size: 1.15rem; font-weight: 700; color: #FFFFFF;">Mixing Console & Outboard</h3>
+                </div>
+                <div class="social-circle-btn" style="background: rgba(255,255,255,0.2); color: #FFFFFF; border: none;">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Item 3 -->
+          <div class="gallery-item" data-lightbox-src="/assets/booth.png" data-lightbox-caption="Acoustic Vocal Booth — Neumann TLM 103 Suite">
+            <img src="/assets/booth.png" alt="Acoustic Vocal Booth" loading="lazy" />
+            <div class="gallery-overlay">
+              <div class="gallery-overlay-meta">
+                <div>
+                  <span class="badge badge-orange" style="margin-bottom: 0.35rem;">NEUMANN TLM 103</span>
+                  <h3 style="font-size: 1.15rem; font-weight: 700; color: #FFFFFF;">Acoustic Vocal Booth</h3>
+                </div>
+                <div class="social-circle-btn" style="background: rgba(255,255,255,0.2); color: #FFFFFF; border: none;">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Item 4 (Span 2x1) -->
+          <div class="gallery-item span-2-1" data-lightbox-src="/assets/album1.png" data-lightbox-caption="Sound Design & Production Suite — Production Room">
+            <img src="/assets/album1.png" alt="Sound Design Suite" loading="lazy" />
+            <div class="gallery-overlay">
+              <div class="gallery-overlay-meta">
+                <div>
+                  <span class="badge badge-orange" style="margin-bottom: 0.35rem;">PRODUCTION SUITE</span>
+                  <h3 style="font-size: 1.25rem; font-weight: 700; color: #FFFFFF;">Sound Design & Synths</h3>
+                </div>
+                <div class="social-circle-btn" style="background: rgba(255,255,255,0.2); color: #FFFFFF; border: none;">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Instant Reservation Banner -->
+    <section class="section" style="padding: 4rem 0;">
+      <div class="container">
+        <div class="showcase-banner" style="text-align: center; display: flex; flex-direction: column; align-items: center; gap: 1.5rem; padding: 4rem 2rem;">
+          <span class="badge badge-orange">EXPERIENCE THE VIBE</span>
+          <h2 style="font-size: clamp(2.2rem, 4.5vw, 3.2rem); font-weight: 800; color: var(--studio-dark);">
+            Book Your Session In Person
+          </h2>
+          <p style="font-size: 1rem; color: var(--studio-muted); max-width: 500px;">
+            Step into our acoustically treated rooms and let your vocals shine on the Neumann TLM 103.
+          </p>
+          <a href="/booking.html" class="btn btn-primary btn-lg">Book Studio Session</a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container-wide">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a href="/" class="footer-logo"><img src="/logo3.png" alt="Sharrix Studios" /></a>
+          <p class="footer-tagline">SAME GAME, DIFFERENT LEVEL</p>
+          <p class="footer-desc">All Your Music Needs, From Idea To Release, Under One Roof!</p>
+        </div>
+        <div class="footer-col">
+          <h4>Quick Links</h4>
+          <ul class="footer-links">
+            <li><a href="/">Home</a></li>
+            <li><a href="/services.html">Services</a></li>
+            <li><a href="/gallery.html">Gallery</a></li>
+            <li><a href="/about-contact.html">About & Contact</a></li>
+            <li><a href="/booking.html">Book Session</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Services</h4>
+          <ul class="footer-links">
+            <li><a href="/booking.html?service=Music+Production">Music Production</a></li>
+            <li><a href="/booking.html?service=Professional+Recording">Neumann Recording</a></li>
+            <li><a href="/booking.html?service=Mix+%26+Master">Mixing & Mastering</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Connect</h4>
+          <ul class="footer-connect-list">
+            <li><span>+91 7507726146</span></li>
+            <li><span>@sharrixstudios</span></li>
+            <li><span>Thergaon, Pimpri-Chinchwad</span></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>&copy; 2026 Sharrix Studios. All Rights Reserved.</p>
+        <p style="color: var(--studio-orange); font-weight: 700;">Crafted for Extraordinary Music.</p>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>
