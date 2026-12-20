@@ -2,19 +2,7 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "rewrites": [
-    { "source": "/services", "destination": "/services.html" },
-    { "source": "/gallery", "destination": "/gallery.html" },
-    { "source": "/about-contact", "destination": "/about-contact.html" },
-    { "source": "/booking", "destination": "/booking.html" },
-    { "source": "/admin", "destination": "/admin/dashboard.html" },
-    { "source": "/admin/login", "destination": "/admin/login.html" },
-    { "source": "/admin/dashboard", "destination": "/admin/dashboard.html" },
-    { "source": "/admin/bookings", "destination": "/admin/bookings.html" },
-    { "source": "/admin/availability", "destination": "/admin/availability.html" },
-    { "source": "/admin/services", "destination": "/admin/services.html" },
-    { "source": "/admin/portfolio", "destination": "/admin/portfolio.html" },
-    { "source": "/admin/enquiries", "destination": "/admin/enquiries.html" },
-    { "source": "/admin/settings", "destination": "/admin/settings.html" }
+    { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [
     {

@@ -95,6 +95,20 @@ CREATE TABLE IF NOT EXISTS public.blocked_dates (
 CREATE INDEX IF NOT EXISTS idx_blocked_dates_date ON public.blocked_dates (blocked_date);
 
 -- --------------------------------------------------------------------
+-- 5B. BLOCKED TIME SLOTS (BookMyShow-style slot locking)
+-- --------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.blocked_slots (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    slot_date DATE NOT NULL,
+    time_slot TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT 'Admin Closed / Studio Break',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    UNIQUE(slot_date, time_slot)
+);
+
+CREATE INDEX IF NOT EXISTS idx_blocked_slots_date ON public.blocked_slots (slot_date);
+
+-- --------------------------------------------------------------------
 -- 6. GALLERY / PORTFOLIO ITEMS
 -- --------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.gallery_items (
