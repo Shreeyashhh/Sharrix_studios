@@ -12,29 +12,30 @@ import { IconArrowUpRight, IconMap, IconNavigation, IconPhone } from '../compone
 const SECTION_ITEMS: SectionItem[] = [
   { id: 'home', num: '01', label: 'Studio' },
   { id: 'services', num: '02', label: 'Services' },
-  { id: 'programs', num: '03', label: 'Programs' },
-  { id: 'listen', num: '04', label: 'Listening' },
-  { id: 'reviews', num: '05', label: 'Voices' },
-  { id: 'location', num: '06', label: 'Visit' },
+  { id: 'listen', num: '03', label: 'Listening' },
+  { id: 'reviews', num: '04', label: 'Voices' },
+  { id: 'location', num: '05', label: 'Visit' },
 ];
 
 const CORE_SERVICES = [
   {
     num: '01',
-    title: 'Music Production',
-    tagline: 'Original songs, arrangements & modern sound design',
-    desc: 'From concept and harmony to final stems tailored around your voice.',
-    specs: ['Custom arrangements', 'Modern synthesis', 'Song structure', 'Full stems export'],
+    title: 'Recording Sessions',
+    meta: '₹1,000 / Hour',
+    tagline: 'Neumann TLM 103 vocal & instrument tracking',
+    desc: 'Step into an acoustically treated booth built for emotional, noise-free takes. Track singles, covers, voiceovers, and acoustic layers with real-time engineer guidance—and leave with clean, organized 24-bit stems ready for the mix.',
+    specs: ['₹1,000 per hour', 'Neumann TLM 103', 'Treated vocal booth', '24-bit / 96kHz WAV'],
     actionLabel: 'Book Session',
-    actionMode: 'Music Production',
+    actionMode: 'Recording Sessions',
     featured: true,
   },
   {
     num: '02',
-    title: 'Vocal Recording',
-    tagline: 'Neumann TLM 103 in an isolated suite',
-    desc: 'Guided vocal tracking for singles, covers, voiceovers, and reels.',
-    specs: ['Neumann TLM 103', 'Treated vocal booth', 'Performance direction', '24-bit / 96kHz WAV'],
+    title: 'Music Production',
+    meta: 'Custom Scope',
+    tagline: 'From a rough voice note to a finished arrangement',
+    desc: 'Bring a hummed melody, lyrics, or a reference mood. We shape harmony, drums, live-feeling textures, and modern sound design around your vocal range so every section hits with intention and commercial polish.',
+    specs: ['Original arrangements', 'Bespoke sound design', 'Vocal & chord direction', 'Full multi-track stems'],
     actionLabel: 'Enquire',
     actionMode: 'Enquiry',
     featured: false,
@@ -42,9 +43,10 @@ const CORE_SERVICES = [
   {
     num: '03',
     title: 'Mix & Master',
-    tagline: 'Clarity, balance & streaming loudness',
-    desc: 'Surgical EQ, natural vocal tuning, stereo width, and LUFS polish.',
-    specs: ['Dynamic EQ', 'Natural tuning', 'Stereo imaging', 'Streaming masters'],
+    meta: 'Release Ready',
+    tagline: 'Translation across earbuds, cars & club rigs',
+    desc: 'Surgical EQ, controlled low-end, natural pitch alignment, and balanced stereo depth. Every master is loudness-tuned to Spotify, Apple Music, and YouTube targets without sacrificing punch or headroom.',
+    specs: ['Dynamic EQ & tone', 'Natural vocal tuning', 'Wide stereo imaging', 'LUFS streaming master'],
     actionLabel: 'Enquire',
     actionMode: 'Enquiry',
     featured: false,
@@ -168,6 +170,12 @@ export function HomePage() {
                 <Reveal variant="mask" delay={80}>
                   <h2 className="section-title">Everything your record needs.</h2>
                 </Reveal>
+                <Reveal delay={130}>
+                  <p className="section-subtitle">
+                    Honest hourly rates, calibrated acoustics, and an engineering workflow focused
+                    on taking your idea from the first take to global streaming.
+                  </p>
+                </Reveal>
               </div>
               <Reveal delay={140}>
                 <Link to="/services" className="btn btn-secondary btn-sm">
@@ -182,6 +190,7 @@ export function HomePage() {
                   <div className={`service-row${srv.featured ? ' featured' : ''}`}>
                     <span className="service-row-num">{srv.num}</span>
                     <div className="service-row-title">
+                      <span className="service-row-meta">{srv.meta}</span>
                       <h3>{srv.title}</h3>
                       <span className="service-row-tagline">{srv.tagline}</span>
                     </div>
@@ -212,57 +221,7 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* 3. ACADEMICS & DISTRIBUTION */}
-        <section className="section section-layered" id="programs">
-          <div className="container">
-            <div className="section-header-stack" style={{ marginBottom: '2.5rem' }}>
-              <Reveal><span className="eyebrow">Academy &amp; Label</span></Reveal>
-              <Reveal variant="mask" delay={80}>
-                <h2 className="section-title">Learn the craft. Release worldwide.</h2>
-              </Reveal>
-            </div>
-
-            <div className="editorial-cards-grid two-col">
-              <Reveal delay={40}>
-                <div className="editorial-card" style={{ height: '100%' }}>
-                  <div>
-                    <span className="card-meta">Sharrix Academics</span>
-                    <h3>Hands-On Audio Programs</h3>
-                    <p style={{ marginTop: '0.7rem', fontSize: '0.96rem', lineHeight: 1.65 }}>
-                      Small-batch mentorship in production, Neumann recording, and mixing taught
-                      directly at the studio desk.
-                    </p>
-                  </div>
-                  <div>
-                    <Link to="/academics" className="btn btn-secondary">
-                      Explore Academics <IconArrowUpRight size={15} />
-                    </Link>
-                  </div>
-                </div>
-              </Reveal>
-
-              <Reveal delay={160}>
-                <div className="editorial-card highlighted" style={{ height: '100%' }}>
-                  <div>
-                    <span className="card-meta">Global Distribution</span>
-                    <h3>Worldwide Release Delivery</h3>
-                    <p style={{ marginTop: '0.7rem', fontSize: '0.96rem', lineHeight: 1.65 }}>
-                      Publish singles, EPs, and albums to Spotify, Apple Music, JioSaavn, and 150+
-                      stores with verified masters.
-                    </p>
-                  </div>
-                  <div>
-                    <Link to="/distribution" className="btn btn-on-orange">
-                      Explore Distribution <IconArrowUpRight size={15} />
-                    </Link>
-                  </div>
-                </div>
-              </Reveal>
-            </div>
-          </div>
-        </section>
-
-        {/* 4. SELECTED STUDIO FEATURE */}
+        {/* 3. SELECTED STUDIO FEATURE */}
         <section className="section surface-soft section-layered" id="listen">
           <div className="container">
             <div className="section-header-center">
@@ -277,7 +236,7 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* 5. REVIEWS */}
+        {/* 4. REVIEWS */}
         <section className="section surface-white section-layered" id="reviews">
           <div className="container">
             <div className="section-header-center">
@@ -292,7 +251,7 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* 6. VISIT */}
+        {/* 5. VISIT */}
         <section className="section section-layered" id="location">
           <div className="container">
             <div className="location-grid">

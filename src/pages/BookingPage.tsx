@@ -4,7 +4,7 @@ import { IconArrowLeft } from '../components/Icons';
 
 export function BookingPage() {
   const [searchParams] = useSearchParams();
-  const initialService = searchParams.get('service') || 'Music Production';
+  const initialService = searchParams.get('service') || 'Recording Sessions';
 
   return (
     <div className="booking-page-shell">
@@ -37,8 +37,8 @@ export function BookingPage() {
           <h1 style={{ fontSize: 'clamp(2.1rem, 4.2vw, 3.2rem)' }}>
             Book Your Session
           </h1>
-          <p style={{ maxWidth: '480px', margin: '0.6rem auto 0' }}>
-            Choose Music Production to reserve a live date and time slot, or send a quick Enquiry.
+          <p style={{ maxWidth: '520px', margin: '0.6rem auto 0' }}>
+            Choose Recording Sessions (₹1,000/hour) to pick your date, duration, and hourly start time, or send a quick Enquiry.
           </p>
         </div>
 

@@ -469,6 +469,7 @@
 .status-pill.inprogress { background: rgba(37, 99, 235, 0.12);  color: #2563EB; }
 .status-pill.completed  { background: rgba(22, 20, 18, 0.08);   color: var(--a-muted); }
 .status-pill.cancelled,
+.status-pill.rejected,
 .status-pill.closed     { background: rgba(180, 50, 43, 0.12);  color: #B4322B; }
 .status-pill.open       { background: rgba(21, 127, 86, 0.12);  color: #157F56; }
 .status-pill.unread     { background: rgba(214, 75, 12, 0.12);  color: var(--a-accent); }
@@ -480,6 +481,7 @@
 .admin-root[data-admin-theme='dark'] .status-pill.read       { color: #41C58E; }
 .admin-root[data-admin-theme='dark'] .status-pill.inprogress { color: #6BA3FF; }
 .admin-root[data-admin-theme='dark'] .status-pill.cancelled,
+.admin-root[data-admin-theme='dark'] .status-pill.rejected,
 .admin-root[data-admin-theme='dark'] .status-pill.closed     { color: #F07167; }
 .admin-root[data-admin-theme='dark'] .status-pill.completed  { background: rgba(255,255,255,0.08); }
 

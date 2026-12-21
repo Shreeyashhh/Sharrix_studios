@@ -8,23 +8,23 @@ INSERT INTO public.services (number, title, intro, description, features, cta_te
 VALUES
 (
     '01',
-    'Music Production',
-    'Turning your ideas into professional, release-ready songs.',
-    'From lyrics, melodies, or simple voice notes, we produce full professional tracks with modern sound design, arrangements, beatmaking, and industry-standard quality ready for release across all streaming platforms.',
-    ARRAY['Custom Beat & Arrangement', 'Modern Sound Design & Synths', 'Song Structure & Composition', 'Full Multi-track Stems Export'],
-    'Book Music Production',
-    FALSE,
+    'Recording Sessions',
+    '₹1,000 / hour — Neumann TLM 103 vocal & instrument tracking.',
+    'Reserve our acoustically treated recording suite by the hour with transparent pricing. Ideal for singles, covers, voiceovers, podcasts, and guided vocal performances.',
+    ARRAY['₹1,000 per hour flat rate', 'Neumann TLM 103 condenser mic', 'Acoustically isolated vocal booth', '24-bit / 96kHz WAV exports'],
+    'Book Recording Session',
+    TRUE,
     TRUE,
     1
 ),
 (
     '02',
-    'Professional Recording',
-    'Record vocals in an acoustically treated booth.',
-    'Utilizing the world-renowned Neumann TLM 103 Condenser Microphone, receive expert guidance to capture your best emotional and vocal performance for Songs, Covers, Voiceovers, and Instagram Reels.',
-    ARRAY['Neumann TLM 103 Mic Capture', 'Acoustically Isolated Vocal Booth', 'Vocal Coaching & Tuning Support', 'High-Res Audio Export (24-bit/96kHz)'],
-    'Book Recording Session',
-    TRUE,
+    'Music Production',
+    'Turning your ideas into professional, release-ready songs.',
+    'From lyrics, melodies, or simple voice notes, we produce full professional tracks with modern sound design, arrangements, beatmaking, and industry-standard quality ready for release across all streaming platforms.',
+    ARRAY['Custom Beat & Arrangement', 'Modern Sound Design & Synths', 'Song Structure & Composition', 'Full Multi-track Stems Export'],
+    'Enquire for Production',
+    FALSE,
     TRUE,
     2
 ),
@@ -73,9 +73,17 @@ VALUES
 ('booking_config', '{
     "working_hours_start": "10:00 AM",
     "working_hours_end": "10:00 PM",
-    "time_slots": ["10:00 AM", "12:00 PM", "02:00 PM", "04:00 PM", "06:00 PM", "08:00 PM"],
-    "durations": ["1 Hour", "2 Hours", "3 Hours", "4 Hours", "5 Hours", "6 Hours", "7 Hours", "8 Hours", "8+ Hours (Custom Project)"],
+    "time_slots": ["10:00 AM", "11:00 AM", "12:00 PM", "01:00 PM", "02:00 PM", "03:00 PM", "04:00 PM", "05:00 PM", "06:00 PM", "07:00 PM", "08:00 PM", "09:00 PM"],
+    "durations": ["1 Hour", "2 Hours", "3 Hours", "4 Hours", "5 Hours", "6 Hours", "7 Hours", "8 Hours"],
     "max_advance_booking_days": 14,
-    "require_deposit": false
-}'::jsonb, 'Booking slot parameters and duration options')
+    "require_deposit": true
+}'::jsonb, 'Booking slot parameters and duration options'),
+('payment_config', '{
+    "upi_id": "7507726146@okbizaxis",
+    "business_name": "Sharrix Studios",
+    "hourly_rate": 1000,
+    "tax_percent": 0,
+    "gstin": "",
+    "invoice_prefix": "SHX-INV"
+}'::jsonb, 'Dynamic UPI payment link, hourly pricing, and invoice settings')
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;

@@ -11,9 +11,9 @@ const BookingModalContext = createContext<BookingModalContextValue | null>(null)
 
 export function BookingModalProvider({ children }: { children: React.ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [initialService, setInitialService] = useState('Music Production');
+  const [initialService, setInitialService] = useState('Recording Sessions');
 
-  const openBooking = useCallback((service = 'Music Production') => {
+  const openBooking = useCallback((service = 'Recording Sessions') => {
     setInitialService(service);
     setIsOpen(true);
   }, []);

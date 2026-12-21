@@ -27,6 +27,18 @@ const AboutContactPage = lazy(() =>
 const BookingPage = lazy(() =>
   import('./pages/BookingPage').then((m) => ({ default: m.BookingPage }))
 );
+const PaymentLinkPage = lazy(() =>
+  import('./pages/PaymentLinkPage').then((m) => ({ default: m.PaymentLinkPage }))
+);
+const RefundPolicyPage = lazy(() =>
+  import('./pages/RefundPolicyPage').then((m) => ({ default: m.RefundPolicyPage }))
+);
+const TermsPage = lazy(() =>
+  import('./pages/TermsPage').then((m) => ({ default: m.TermsPage }))
+);
+const PrivacyPolicyPage = lazy(() =>
+  import('./pages/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage }))
+);
 
 const AdminLoginPage = lazy(() =>
   import('./pages/admin/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage }))
@@ -36,6 +48,12 @@ const AdminDashboardPage = lazy(() =>
 );
 const AdminBookingsPage = lazy(() =>
   import('./pages/admin/AdminBookingsPage').then((m) => ({ default: m.AdminBookingsPage }))
+);
+const AdminPaymentsPage = lazy(() =>
+  import('./pages/admin/AdminPaymentsPage').then((m) => ({ default: m.AdminPaymentsPage }))
+);
+const AdminInvoicesPage = lazy(() =>
+  import('./pages/admin/AdminInvoicesPage').then((m) => ({ default: m.AdminInvoicesPage }))
 );
 const AdminAvailabilityPage = lazy(() =>
   import('./pages/admin/AdminAvailabilityPage').then((m) => ({ default: m.AdminAvailabilityPage }))
@@ -90,12 +108,18 @@ export function App() {
               <Route path="/gallery" element={<GalleryPage />} />
               <Route path="/about-contact" element={<AboutContactPage />} />
               <Route path="/booking" element={<BookingPage />} />
+              <Route path="/pay" element={<PaymentLinkPage />} />
+              <Route path="/refund-policy" element={<RefundPolicyPage />} />
+              <Route path="/terms-and-conditions" element={<TermsPage />} />
+              <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
 
               {/* Admin routes */}
               <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
               <Route path="/admin/login" element={<AdminLoginPage />} />
               <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
               <Route path="/admin/bookings" element={<AdminBookingsPage />} />
+              <Route path="/admin/payments" element={<AdminPaymentsPage />} />
+              <Route path="/admin/invoices" element={<AdminInvoicesPage />} />
               <Route path="/admin/availability" element={<AdminAvailabilityPage />} />
               <Route path="/admin/services" element={<AdminServicesPage />} />
               <Route path="/admin/portfolio" element={<AdminPortfolioPage />} />

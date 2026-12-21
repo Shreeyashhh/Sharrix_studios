@@ -2,6 +2,13 @@
 -- SHARRIX STUDIOS — SUPABASE PRODUCTION DATABASE SCHEMA
 -- "Same Game, Different Level"
 -- Pimpri-Chinchwad, Maharashtra
+--
+-- IMPORTANT: After running schema.sql, run:
+--   supabase/migration_payments_invoices.sql
+--   supabase/seed.sql
+-- That migration adds hourly pricing, interval overlap validation,
+-- payment verification RPCs, unique invoice generation, and the
+-- private `invoices` storage bucket.
 -- ====================================================================
 
 -- Enable UUID extension if not already enabled

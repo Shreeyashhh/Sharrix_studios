@@ -4,7 +4,9 @@ import { adminSignOut, getAdminSession } from '../../lib/supabase';
 import { useAdminTheme } from '../../context/AdminThemeContext';
 import {
   IconCalendar,
+  IconCheckCircle,
   IconClock,
+  IconDownload,
   IconGrid,
   IconImage,
   IconMenu,
@@ -84,6 +86,12 @@ export function AdminLayout({ title, topbarRight, children }: AdminLayoutProps) 
               <NavLink to="/admin/bookings" onClick={() => setSidebarOpen(false)} className={({ isActive }) => `admin-nav-item${isActive ? ' active' : ''}`}>
                 <IconCalendar size={17} /><span>Bookings</span>
               </NavLink>
+              <NavLink to="/admin/payments" onClick={() => setSidebarOpen(false)} className={({ isActive }) => `admin-nav-item${isActive ? ' active' : ''}`}>
+                <IconCheckCircle size={17} /><span>Payments</span>
+              </NavLink>
+              <NavLink to="/admin/invoices" onClick={() => setSidebarOpen(false)} className={({ isActive }) => `admin-nav-item${isActive ? ' active' : ''}`}>
+                <IconDownload size={17} /><span>Invoices</span>
+              </NavLink>
               <NavLink to="/admin/availability" onClick={() => setSidebarOpen(false)} className={({ isActive }) => `admin-nav-item${isActive ? ' active' : ''}`}>
                 <IconClock size={17} /><span>Slot Schedule</span>
               </NavLink>
@@ -111,7 +119,7 @@ export function AdminLayout({ title, topbarRight, children }: AdminLayoutProps) 
               </div>
             </div>
             <Link to="/" className="a-btn a-btn-ghost" style={{ width: '100%' }}>
-              View Website
+              Go to Website
             </Link>
             <button type="button" className="a-btn a-btn-danger" style={{ width: '100%' }} onClick={handleLogout}>
               Sign Out
@@ -135,6 +143,9 @@ export function AdminLayout({ title, topbarRight, children }: AdminLayoutProps) 
 
             <div className="admin-topbar-right">
               {topbarRight}
+              <Link to="/" className="a-btn a-btn-ghost" style={{ whiteSpace: 'nowrap' }}>
+                Go to Website
+              </Link>
               <button
                 type="button"
                 className="theme-toggle-btn"

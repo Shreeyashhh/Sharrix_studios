@@ -1,16 +1,24 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { buildDirectMessageUrl, getStudioProfile } from '../lib/config';
+import {
+  BusyInterval,
+  calculateRecordingPricing,
+  computeSessionEndTime,
+  evaluateSlotAvailability,
+  formatDurationLabel,
+  formatINR,
+} from '../lib/booking-math';
+import { buildDirectMessageUrl, getStudioProfile, PaymentConfig } from '../lib/config';
 import {
   BlockedDateRecord,
   BookingRecord,
   createBooking,
   createEnquiry,
   EnquiryRecord,
+  fetchPaymentConfigRemote,
   getBlockedDates,
-  getBookedSlotsForDate,
-  getClosedSlotsForDate,
+  getBusyIntervalsForDate,
 } from '../lib/supabase';
-import { IconCheck, IconMessage, IconMic, IconSparkles } from './Icons';
+import { IconCheck, IconMessage, IconMic } from './Icons';
 
 interface BookingWizardProps {
   initialService?: string;
@@ -19,17 +27,25 @@ interface BookingWizardProps {
   onSuccess?: (booking: BookingRecord) => void;
 }
 
-type ServiceMode = 'Music Production' | 'Enquiry';
+type ServiceMode = 'Recording Sessions' | 'Enquiry';
+
+const DURATION_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8];
 
 const SESSION_GROUPS = [
-  { name: 'Morning', slots: ['10:00 AM', '12:00 PM'] },
-  { name: 'Afternoon', slots: ['02:00 PM', '04:00 PM'] },
-  { name: 'Evening', slots: ['06:00 PM', '08:00 PM'] },
+  { name: 'Morning', slots: ['10:00 AM', '11:00 AM'] },
+  {
+    name: 'Afternoon',
+    slots: ['12:00 PM', '01:00 PM', '02:00 PM', '03:00 PM', '04:00 PM'],
+  },
+  {
+    name: 'Evening',
+    slots: ['05:00 PM', '06:00 PM', '07:00 PM', '08:00 PM', '09:00 PM'],
+  },
 ];
 
 const ENQUIRY_TOPICS = [
-  'Vocal Recording',
   'Mixing & Mastering',
+  'Custom Production',
   'Academics & Courses',
   'Music Distribution',
   'Custom Project',
@@ -37,16 +53,17 @@ const ENQUIRY_TOPICS = [
 
 function normalizeService(raw?: string): ServiceMode {
   if (raw && raw.toLowerCase().includes('enquir')) return 'Enquiry';
-  return 'Music Production';
+  return 'Recording Sessions';
 }
 
 export function BookingWizard({
-  initialService = 'Music Production',
+  initialService = 'Recording Sessions',
   isModal = false,
   onClose,
   onSuccess,
 }: BookingWizardProps) {
   const studio = useMemo(() => getStudioProfile(), []);
+  const [paymentConfig, setPaymentConfig] = useState<PaymentConfig>(studio.payment);
 
   const availableDates = useMemo(() => {
     const today = new Date();
@@ -65,8 +82,8 @@ export function BookingWizard({
   const [step, setStep] = useState(1);
   const [service, setService] = useState<ServiceMode>(normalizeService(initialService));
   const [date, setDate] = useState(availableDates[0]?.dateStr || '');
+  const [durationHours, setDurationHours] = useState(2);
   const [timeSlot, setTimeSlot] = useState('10:00 AM');
-  const [duration, setDuration] = useState('2 Hours');
 
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
@@ -75,8 +92,7 @@ export function BookingWizard({
   const [notes, setNotes] = useState('');
 
   const [blockedDates, setBlockedDates] = useState<BlockedDateRecord[]>([]);
-  const [bookedSlots, setBookedSlots] = useState<string[]>([]);
-  const [closedSlots, setClosedSlots] = useState<string[]>([]);
+  const [busyIntervals, setBusyIntervals] = useState<BusyInterval[]>([]);
   const [slotNotice, setSlotNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -84,52 +100,67 @@ export function BookingWizard({
   const [confirmedBooking, setConfirmedBooking] = useState<BookingRecord | null>(null);
   const [confirmedEnquiry, setConfirmedEnquiry] = useState<EnquiryRecord | null>(null);
 
+  const pricing = useMemo(
+    () =>
+      calculateRecordingPricing(
+        durationHours,
+        paymentConfig.hourlyRate,
+        paymentConfig.taxPercent
+      ),
+    [durationHours, paymentConfig.hourlyRate, paymentConfig.taxPercent]
+  );
+
   useEffect(() => {
     setService(normalizeService(initialService));
   }, [initialService]);
 
   useEffect(() => {
+    fetchPaymentConfigRemote()
+      .then(setPaymentConfig)
+      .catch(() => setPaymentConfig(studio.payment));
     getBlockedDates()
       .then(setBlockedDates)
       .catch(() => setBlockedDates([]));
+  }, [studio.payment]);
+
+  const refreshAvailability = useCallback(async (targetDate: string) => {
+    try {
+      const intervals = await getBusyIntervalsForDate(targetDate);
+      setBusyIntervals(intervals);
+    } catch {
+      setBusyIntervals([]);
+    }
   }, []);
 
-  const refreshSlots = useCallback(
-    async (targetDate: string) => {
-      try {
-        const [booked, closed] = await Promise.all([
-          getBookedSlotsForDate(targetDate),
-          getClosedSlotsForDate(targetDate),
-        ]);
-        setBookedSlots(booked);
-        setClosedSlots(closed);
-        setTimeSlot((current) => {
-          if (booked.includes(current) || closed.includes(current)) {
-            return studio.timeSlots.find((s) => !booked.includes(s) && !closed.includes(s)) || '';
-          }
-          return current;
-        });
-      } catch {
-        setBookedSlots([]);
-        setClosedSlots([]);
-      }
-    },
-    [studio.timeSlots]
-  );
-
   useEffect(() => {
-    if (service === 'Music Production' && date) {
-      refreshSlots(date);
+    if (service === 'Recording Sessions' && date) {
+      refreshAvailability(date);
     }
-  }, [service, date, refreshSlots]);
+  }, [service, date, refreshAvailability]);
+
+  // Auto-clear / reselect slot if selected duration causes an overlap
+  useEffect(() => {
+    if (service !== 'Recording Sessions' || !timeSlot) return;
+    const status = evaluateSlotAvailability(timeSlot, durationHours, busyIntervals);
+    if (!status.available) {
+      const firstValid = studio.timeSlots.find(
+        (s) => evaluateSlotAvailability(s, durationHours, busyIntervals).available
+      );
+      setTimeSlot(firstValid || '');
+      if (firstValid) {
+        setSlotNotice('');
+      } else {
+        setSlotNotice(
+          `No ${formatDurationLabel(durationHours)} window is available on ${date}. Try a shorter duration or another date.`
+        );
+      }
+    }
+  }, [durationHours, busyIntervals, service, studio.timeSlots, date, timeSlot]);
 
   const handleSelectSlot = (slot: string) => {
-    if (bookedSlots.includes(slot)) {
-      setSlotNotice(`${slot} is already reserved. Please choose another slot.`);
-      return;
-    }
-    if (closedSlots.includes(slot)) {
-      setSlotNotice(`${slot} is currently unavailable.`);
+    const check = evaluateSlotAvailability(slot, durationHours, busyIntervals);
+    if (!check.available) {
+      setSlotNotice(check.reason || `${slot} is unavailable for ${formatDurationLabel(durationHours)}.`);
       return;
     }
     setSlotNotice('');
@@ -143,22 +174,29 @@ export function BookingWizard({
       setStep(3);
       return;
     }
+    const check = evaluateSlotAvailability(timeSlot, durationHours, busyIntervals);
+    if (!check.available) {
+      setErrorMsg(check.reason || 'Selected time slot overlaps an existing booking.');
+      setStep(3);
+      return;
+    }
     if (fullName.trim().length < 2) {
       setErrorMsg('Please enter your full name.');
       return;
     }
     if (phone.trim().length < 7) {
-      setErrorMsg('Please enter a valid contact number.');
+      setErrorMsg('Please enter a valid WhatsApp / contact number.');
       return;
     }
 
     setSubmitting(true);
     try {
       const saved = await createBooking({
-        service: 'Music Production',
+        service: 'Recording Sessions',
         booking_date: date,
         time_slot: timeSlot,
-        duration,
+        duration: formatDurationLabel(durationHours),
+        duration_hours: durationHours,
         customer_name: fullName,
         customer_phone: phone,
         customer_email: email,
@@ -212,41 +250,71 @@ export function BookingWizard({
     setNotes('');
     setErrorMsg('');
     setSlotNotice('');
+    if (date) refreshAvailability(date);
   };
 
-  // Confirmation — Music Production Booking
+  // Confirmation — Recording Sessions (Admin sends UPI payment link via text)
   if (confirmedBooking) {
-    const msg = `Hello Sharrix Studios, I have reserved a session.\nReference: ${confirmedBooking.reference}\nService: ${confirmedBooking.service}\nDate: ${confirmedBooking.booking_date}\nTime: ${confirmedBooking.time_slot} (${confirmedBooking.duration})\nName: ${confirmedBooking.customer_name}\nPhone: ${confirmedBooking.customer_phone}${confirmedBooking.project_notes ? `\nNotes: ${confirmedBooking.project_notes}` : ''}`;
+    const hrs = confirmedBooking.duration_hours || durationHours;
+    const endTime = computeSessionEndTime(confirmedBooking.time_slot, hrs);
+    const totalAmt = confirmedBooking.total_amount ?? confirmedBooking.estimated_amount ?? pricing.total;
+    const rate = confirmedBooking.hourly_rate || paymentConfig.hourlyRate;
 
     return (
-      <div className="confirmation-card">
-        <div className="confirmation-icon"><IconCheck size={28} /></div>
-        <div>
-          <span className="eyebrow center" style={{ marginBottom: '0.5rem' }}>Session Reserved</span>
-          <h2 style={{ fontSize: 'clamp(1.65rem, 3vw, 2.2rem)' }}>Your slot is held</h2>
-          <p style={{ maxWidth: '440px', marginTop: '0.45rem' }}>
-            Please save your reference number below. Our team will confirm shortly.
-          </p>
-        </div>
-        <div className="booking-ref-badge">{confirmedBooking.reference}</div>
-        <div className="booking-summary-box" style={{ textAlign: 'left', width: '100%', maxWidth: '460px' }}>
-          <div><strong>Service:</strong> {confirmedBooking.service}</div>
-          <div><strong>Schedule:</strong> {confirmedBooking.booking_date} at {confirmedBooking.time_slot} ({confirmedBooking.duration})</div>
-          <div><strong>Name:</strong> {confirmedBooking.customer_name}</div>
-          <div><strong>Status:</strong> Pending Confirmation</div>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem', width: '100%', maxWidth: '460px' }}>
-          <a
-            href={buildDirectMessageUrl(studio.directContact, msg)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-primary btn-lg"
-            style={{ width: '100%' }}
+      <div className="booking-wizard-card">
+        <div className="confirmation-card">
+          <div className="confirmation-icon">
+            <IconCheck size={28} />
+          </div>
+          <div>
+            <span className="payment-status-chip pending" style={{ marginBottom: '0.6rem' }}>
+              PAYMENT_PENDING
+            </span>
+            <h2 style={{ fontSize: 'clamp(1.65rem, 3vw, 2.2rem)' }}>
+              Booking Confirmed
+            </h2>
+            <p style={{ maxWidth: '460px', marginTop: '0.55rem', fontSize: '0.98rem', lineHeight: 1.65 }}>
+              The admin will send you the payment link via text shortly on{' '}
+              <strong>{confirmedBooking.customer_phone}</strong>.
+            </p>
+          </div>
+
+          <div className="booking-ref-badge">{confirmedBooking.reference}</div>
+
+          <div
+            className="booking-summary-box"
+            style={{ textAlign: 'left', width: '100%', maxWidth: '480px' }}
           >
-            <IconMessage size={17} />
-            <span>Message Studio Directly</span>
-          </a>
-          <button type="button" className="btn btn-secondary" onClick={resetWizard}>
+            <div className="upi-summary-row">
+              <span>Service</span>
+              <strong>{confirmedBooking.service}</strong>
+            </div>
+            <div className="upi-summary-row">
+              <span>Date &amp; Time</span>
+              <strong>
+                {confirmedBooking.booking_date} &bull; {confirmedBooking.time_slot} – {endTime}
+              </strong>
+            </div>
+            <div className="upi-summary-row">
+              <span>Duration</span>
+              <strong>{formatDurationLabel(hrs)}</strong>
+            </div>
+            <div className="upi-summary-row">
+              <span>Hourly Rate</span>
+              <strong>{formatINR(rate)} / hour</strong>
+            </div>
+            <div className="upi-summary-row total">
+              <span>Grand Total</span>
+              <strong>{formatINR(totalAmt, totalAmt % 1 !== 0)}</strong>
+            </div>
+          </div>
+
+          <p style={{ fontSize: '0.82rem', color: 'var(--ink-subtle)', maxWidth: '440px', lineHeight: 1.55 }}>
+            Your slot is reserved pending payment verification. Please keep your Booking ID handy
+            when completing payment.
+          </p>
+
+          <button type="button" className="btn btn-primary" onClick={resetWizard}>
             Done
           </button>
         </div>
@@ -259,44 +327,48 @@ export function BookingWizard({
     const msg = `Hello Sharrix Studios, I submitted an enquiry.\nName: ${confirmedEnquiry.name}\nPhone: ${confirmedEnquiry.phone}\nTopic: ${confirmedEnquiry.service}\nMessage: ${confirmedEnquiry.message}`;
 
     return (
-      <div className="confirmation-card">
-        <div className="confirmation-icon"><IconCheck size={28} /></div>
-        <div>
-          <span className="eyebrow center" style={{ marginBottom: '0.5rem' }}>Enquiry Received</span>
-          <h2 style={{ fontSize: 'clamp(1.65rem, 3vw, 2.2rem)' }}>We&apos;ll be in touch</h2>
-          <p style={{ maxWidth: '440px', marginTop: '0.45rem' }}>
-            Your enquiry has been logged with our studio team. You can also send a quick direct
-            message below.
-          </p>
-        </div>
-        <div className="booking-summary-box" style={{ textAlign: 'left', width: '100%', maxWidth: '460px' }}>
-          <div><strong>Topic:</strong> {confirmedEnquiry.service}</div>
-          <div><strong>Name:</strong> {confirmedEnquiry.name}</div>
-          <div><strong>Phone:</strong> {confirmedEnquiry.phone}</div>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem', width: '100%', maxWidth: '460px' }}>
-          <a
-            href={buildDirectMessageUrl(studio.directContact, msg)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-primary btn-lg"
-            style={{ width: '100%' }}
-          >
-            <IconMessage size={17} />
-            <span>Message Studio Directly</span>
-          </a>
-          <button type="button" className="btn btn-secondary" onClick={resetWizard}>
-            Done
-          </button>
+      <div className="booking-wizard-card">
+        <div className="confirmation-card">
+          <div className="confirmation-icon"><IconCheck size={28} /></div>
+          <div>
+            <span className="eyebrow center" style={{ marginBottom: '0.5rem' }}>Enquiry Received</span>
+            <h2 style={{ fontSize: 'clamp(1.65rem, 3vw, 2.2rem)' }}>We&apos;ll be in touch</h2>
+            <p style={{ maxWidth: '440px', marginTop: '0.45rem' }}>
+              Your enquiry has been logged with our studio team. You can also send a quick direct
+              message below.
+            </p>
+          </div>
+          <div className="booking-summary-box" style={{ textAlign: 'left', width: '100%', maxWidth: '460px' }}>
+            <div><strong>Topic:</strong> {confirmedEnquiry.service}</div>
+            <div><strong>Name:</strong> {confirmedEnquiry.name}</div>
+            <div><strong>Phone:</strong> {confirmedEnquiry.phone}</div>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem', width: '100%', maxWidth: '460px' }}>
+            <a
+              href={buildDirectMessageUrl(studio.directContact, msg)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-primary btn-lg"
+              style={{ width: '100%' }}
+            >
+              <IconMessage size={17} />
+              <span>Share on WhatsApp</span>
+            </a>
+            <button type="button" className="btn btn-secondary" onClick={resetWizard}>
+              Done
+            </button>
+          </div>
         </div>
       </div>
     );
   }
 
   const steps =
-    service === 'Music Production'
-      ? ['Service', 'Date', 'Time', 'Details']
+    service === 'Recording Sessions'
+      ? ['Service', 'Date', 'Duration & Slot', 'Details & Confirm']
       : ['Service', 'Details'];
+
+  const selectedEndTime = timeSlot ? computeSessionEndTime(timeSlot, durationHours) : '';
 
   return (
     <div className="booking-wizard-card">
@@ -318,21 +390,24 @@ export function BookingWizard({
         })}
       </div>
 
-      {/* Step 1: Just two clean choices — Music Production & Enquiry */}
+      {/* Step 1: Recording Sessions & Enquiry */}
       {step === 1 && (
         <div>
           <p className="form-label" style={{ marginBottom: '1rem' }}>
-            How can we help you?
+            Select Service
           </p>
           <div className="service-two-grid">
             <button
               type="button"
-              className={`service-choice-btn${service === 'Music Production' ? ' selected' : ''}`}
-              onClick={() => setService('Music Production')}
+              className={`service-choice-btn${service === 'Recording Sessions' ? ' selected' : ''}`}
+              onClick={() => setService('Recording Sessions')}
             >
-              <div className="service-choice-icon"><IconSparkles size={20} /></div>
-              <h4>Music Production</h4>
-              <p>Reserve a dedicated studio date and time slot for production or recording.</p>
+              <div className="service-choice-icon"><IconMic size={20} /></div>
+              <h4>Recording Sessions</h4>
+              <p>
+                Book the Neumann TLM 103 suite at{' '}
+                <strong>{formatINR(paymentConfig.hourlyRate)}/hour</strong> with hourly start times.
+              </p>
             </button>
 
             <button
@@ -340,15 +415,15 @@ export function BookingWizard({
               className={`service-choice-btn${service === 'Enquiry' ? ' selected' : ''}`}
               onClick={() => setService('Enquiry')}
             >
-              <div className="service-choice-icon"><IconMic size={20} /></div>
+              <div className="service-choice-icon"><IconMessage size={20} /></div>
               <h4>Enquiry</h4>
-              <p>Ask about recording, mixing, academics, distribution, or custom rates.</p>
+              <p>Ask about mixing, custom production, academics, distribution, or projects.</p>
             </button>
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '2rem' }}>
             <button type="button" className="btn btn-primary" onClick={() => setStep(2)}>
-              {service === 'Music Production' ? 'Continue to Date' : 'Continue to Details'} &rarr;
+              {service === 'Recording Sessions' ? 'Continue to Date' : 'Continue to Details'} &rarr;
             </button>
           </div>
         </div>
@@ -372,7 +447,7 @@ export function BookingWizard({
               />
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="enq-phone">Phone Number *</label>
+              <label className="form-label" htmlFor="enq-phone">WhatsApp / Phone Number *</label>
               <input
                 id="enq-phone"
                 type="tel"
@@ -434,8 +509,8 @@ export function BookingWizard({
         </div>
       )}
 
-      {/* Music Production Flow — Step 2: Date */}
-      {service === 'Music Production' && step === 2 && (
+      {/* Recording Sessions Flow — Step 2: Date */}
+      {service === 'Recording Sessions' && step === 2 && (
         <div>
           <p className="form-label" style={{ marginBottom: '1rem' }}>
             Select a preferred date (next 14 days)
@@ -473,25 +548,61 @@ export function BookingWizard({
               &larr; Back
             </button>
             <button type="button" className="btn btn-primary" onClick={() => setStep(3)}>
-              Continue to Time &rarr;
+              Continue to Duration &amp; Time &rarr;
             </button>
           </div>
         </div>
       )}
 
-      {/* Music Production Flow — Step 3: Time Slot */}
-      {service === 'Music Production' && step === 3 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+      {/* Recording Sessions Flow — Step 3: Duration + Time Slot + Live Pricing */}
+      {service === 'Recording Sessions' && step === 3 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
+          {/* Dynamic Duration Picker */}
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
+              <p className="form-label">Select Session Duration</p>
+              <span className="rate-chip">
+                {formatINR(paymentConfig.hourlyRate)} / hour
+              </span>
+            </div>
+
+            <div className="duration-grid">
+              {DURATION_OPTIONS.map((hrs) => {
+                const amt = calculateRecordingPricing(
+                  hrs,
+                  paymentConfig.hourlyRate,
+                  paymentConfig.taxPercent
+                ).subtotal;
+                const isSelected = durationHours === hrs;
+                return (
+                  <button
+                    type="button"
+                    key={hrs}
+                    className={`duration-btn${isSelected ? ' selected' : ''}`}
+                    onClick={() => {
+                      setSlotNotice('');
+                      setDurationHours(hrs);
+                    }}
+                  >
+                    <span className="duration-btn-hrs">{hrs} {hrs === 1 ? 'Hr' : 'Hrs'}</span>
+                    <span className="duration-btn-price">{formatINR(amt)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Slot Picker with Overlap Protection */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-            <p className="form-label">Available slots for {date}</p>
+            <p className="form-label">Available start times for {date}</p>
             <div className="slot-legend">
               <span>Available</span>
-              <span style={{ color: 'var(--status-err)' }}>Reserved</span>
+              <span style={{ color: 'var(--status-err)' }}>Reserved / Overlap</span>
               <span style={{ color: 'var(--ink-subtle)' }}>Closed</span>
             </div>
           </div>
 
-          {slotNotice && <div className="slot-notice">{slotNotice}</div>}
+          {slotNotice && <div className="slot-notice" role="alert">{slotNotice}</div>}
 
           <div className="slot-groups-wrap">
             {SESSION_GROUPS.map((group) => (
@@ -499,20 +610,24 @@ export function BookingWizard({
                 <div className="slot-group-title">{group.name}</div>
                 <div className="slot-grid-row">
                   {group.slots.map((slot) => {
-                    const isBooked = bookedSlots.includes(slot);
-                    const isClosed = closedSlots.includes(slot);
-                    const isSelected = timeSlot === slot;
-                    const state = isBooked
-                      ? 'booked'
-                      : isClosed
-                      ? 'closed'
+                    const check = evaluateSlotAvailability(slot, durationHours, busyIntervals);
+                    const isSelected = check.available && timeSlot === slot;
+                    const end = computeSessionEndTime(slot, durationHours);
+                    const state = !check.available
+                      ? check.status === 'closed' || check.status === 'overflow'
+                        ? 'closed'
+                        : 'booked'
                       : isSelected
                       ? 'selected'
                       : '';
-                    const tag = isBooked
-                      ? 'Reserved'
-                      : isClosed
-                      ? 'Closed'
+                    const tag = !check.available
+                      ? check.status === 'booked'
+                        ? 'Reserved'
+                        : check.status === 'overlap'
+                        ? 'Overlaps'
+                        : check.status === 'overflow'
+                        ? 'Past Closing'
+                        : 'Closed'
                       : isSelected
                       ? 'Selected'
                       : 'Available';
@@ -520,11 +635,15 @@ export function BookingWizard({
                       <button
                         type="button"
                         key={slot}
-                        disabled={isBooked || isClosed}
+                        disabled={!check.available}
+                        title={check.reason || `${slot} – ${end}`}
                         className={`slot-btn ${state}`}
                         onClick={() => handleSelectSlot(slot)}
                       >
-                        <span>{slot}</span>
+                        <span className="slot-btn-main">
+                          <span>{slot}</span>
+                          <span className="slot-btn-sub">until {end}</span>
+                        </span>
                         <span className="slot-state-tag">{tag}</span>
                       </button>
                     );
@@ -534,21 +653,22 @@ export function BookingWizard({
             ))}
           </div>
 
-          <div className="form-group">
-            <label className="form-label" htmlFor="wizard-duration">Session Duration</label>
-            <select
-              id="wizard-duration"
-              className="form-select"
-              value={duration}
-              onChange={(e) => setDuration(e.target.value)}
-            >
-              {studio.durations.map((dur) => (
-                <option key={dur} value={dur}>{dur}</option>
-              ))}
-            </select>
+          {/* Live Pricing Summary */}
+          <div className="pricing-live-bar">
+            <div className="pricing-live-meta">
+              <span>Hourly Rate: <strong>{formatINR(pricing.hourlyRate)}/hr</strong></span>
+              <span>Duration: <strong>{formatDurationLabel(pricing.durationHours)}</strong></span>
+              {pricing.taxPercent > 0 && (
+                <span>Tax ({pricing.taxPercent}%): <strong>{formatINR(pricing.taxAmount, true)}</strong></span>
+              )}
+            </div>
+            <div className="pricing-live-total">
+              <span>Total</span>
+              <strong>{formatINR(pricing.total, pricing.taxAmount > 0)}</strong>
+            </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.5rem', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.35rem', gap: '0.75rem', flexWrap: 'wrap' }}>
             <button type="button" className="btn btn-secondary" onClick={() => setStep(2)}>
               &larr; Back
             </button>
@@ -559,8 +679,8 @@ export function BookingWizard({
         </div>
       )}
 
-      {/* Music Production Flow — Step 4: Contact Details */}
-      {service === 'Music Production' && step === 4 && (
+      {/* Recording Sessions Flow — Step 4: Details + Final Matching Summary */}
+      {service === 'Recording Sessions' && step === 4 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
           {errorMsg && <div className="slot-notice" role="alert">{errorMsg}</div>}
 
@@ -577,7 +697,7 @@ export function BookingWizard({
               />
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="wizard-phone">Phone Number *</label>
+              <label className="form-label" htmlFor="wizard-phone">WhatsApp Number *</label>
               <input
                 id="wizard-phone"
                 type="tel"
@@ -602,31 +722,58 @@ export function BookingWizard({
               />
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="wizard-notes">Project Notes</label>
+              <label className="form-label" htmlFor="wizard-notes">Session Notes</label>
               <input
                 id="wizard-notes"
                 type="text"
                 className="form-input"
-                placeholder="Genre, reference track, or goals"
+                placeholder="Vocal type, track reference, or mic needs"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />
             </div>
           </div>
 
+          {/* Exact Matching Summary before Confirmation */}
           <div className="booking-summary-box">
-            <strong>Booking Summary</strong>
-            <span>
-              Music Production &bull; {date} &bull; {timeSlot || 'No slot'} ({duration})
-            </span>
+            <strong>Final Booking &amp; Payment Summary</strong>
+            <div className="upi-summary-row">
+              <span>Service</span>
+              <strong>Recording Sessions</strong>
+            </div>
+            <div className="upi-summary-row">
+              <span>Date &amp; Time</span>
+              <strong>
+                {date} &bull; {timeSlot} – {selectedEndTime}
+              </strong>
+            </div>
+            <div className="upi-summary-row">
+              <span>Hourly Rate</span>
+              <strong>{formatINR(pricing.hourlyRate)} / hour</strong>
+            </div>
+            <div className="upi-summary-row">
+              <span>Selected Duration</span>
+              <strong>{formatDurationLabel(pricing.durationHours)}</strong>
+            </div>
+            <div className="upi-summary-row">
+              <span>Subtotal</span>
+              <strong>{formatINR(pricing.subtotal, pricing.taxAmount > 0)}</strong>
+            </div>
+            {pricing.taxPercent > 0 && (
+              <div className="upi-summary-row">
+                <span>Tax / GST ({pricing.taxPercent}%)</span>
+                <strong>{formatINR(pricing.taxAmount, true)}</strong>
+              </div>
+            )}
+            <div className="upi-summary-row total">
+              <span>Grand Total</span>
+              <strong>{formatINR(pricing.total, pricing.taxAmount > 0)}</strong>
+            </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.5rem', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <button type="button" className="btn btn-secondary" onClick={() => setStep(3)}>
-              &larr; Back
-            </button>
-            <button type="button" className="btn btn-primary" disabled={submitting} onClick={handleBookSubmit}>
-              {submitting ? 'Confirming...' : 'Confirm Booking'}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
+            <button type="button" className="btn btn-primary btn-lg" disabled={submitting} onClick={handleBookSubmit} style={{ width: '100%' }}>
+              {submitting ? 'Confirming Booking...' : 'Confirm Booking'}
             </button>
           </div>
         </div>

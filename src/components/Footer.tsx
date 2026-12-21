@@ -38,8 +38,8 @@ export function Footer() {
             <h4>Bookings</h4>
             <ul className="footer-links">
               <li>
-                <button type="button" onClick={() => openBooking('Music Production')}>
-                  Music Production
+                <button type="button" onClick={() => openBooking('Recording Sessions')}>
+                  Recording Sessions
                 </button>
               </li>
               <li>
@@ -103,6 +103,13 @@ export function Footer() {
         <div className="footer-bottom">
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap' }}>
             <p>&copy; {new Date().getFullYear()} Sharrix Studios. All Rights Reserved.</p>
+            <nav className="footer-legal-links" aria-label="Legal policies">
+              <Link to="/refund-policy">Refund Policy</Link>
+              <span aria-hidden="true">&bull;</span>
+              <Link to="/terms-and-conditions">Terms &amp; Conditions</Link>
+              <span aria-hidden="true">&bull;</span>
+              <Link to="/privacy-policy">Privacy Policy</Link>
+            </nav>
             <Link to="/admin/login" className="minimal-admin-link">
               <IconLock size={12} />
               <span>Studio Staff</span>

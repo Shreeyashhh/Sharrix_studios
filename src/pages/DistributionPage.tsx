@@ -89,8 +89,21 @@ export function DistributionPage() {
 
   return (
     <Layout alwaysScrolledHeader>
-      <main className="page-main offset-top">
-        <section className="section no-border" style={{ paddingTop: '2.5rem' }}>
+      <main className="page-main offset-top distribution-coming-soon-wrap">
+        <div className="distribution-overlay" role="status" aria-live="polite">
+          <div className="distribution-overlay-inner">
+            <span className="eyebrow center" style={{ marginBottom: '0.6rem' }}>
+              Global Distribution
+            </span>
+            <h2 className="distribution-overlay-title">Coming Soon</h2>
+            <p className="distribution-overlay-sub">
+              We&apos;re putting the final touches on worldwide release delivery.
+            </p>
+          </div>
+        </div>
+
+        <div className="distribution-underlay" aria-hidden="true">
+          <section className="section no-border" style={{ paddingTop: '2.5rem' }}>
           <div className="container">
             <div className="section-header-row">
               <div className="section-header-stack">
@@ -215,6 +228,7 @@ export function DistributionPage() {
             </div>
           </div>
         </section>
+        </div>
       </main>
     </Layout>
   );

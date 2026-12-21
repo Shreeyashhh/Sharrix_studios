@@ -1,3 +1,14 @@
+import { DEFAULT_HOURLY_RATE } from './booking-math';
+
+export interface PaymentConfig {
+  upiId: string;
+  businessName: string;
+  hourlyRate: number;
+  taxPercent: number;
+  gstin: string;
+  invoicePrefix: string;
+}
+
 export interface StudioProfile {
   name: string;
   tagline: string;
@@ -14,10 +25,14 @@ export interface StudioProfile {
   durations: string[];
   defaultService: string;
   pricing: Record<string, number>;
+  payment: PaymentConfig;
 }
 
 export const STORAGE_KEYS = {
   BOOKINGS: 'sharrix_local_bookings',
+  PAYMENTS: 'sharrix_local_payments',
+  INVOICES: 'sharrix_local_invoices',
+  INVOICE_COUNTERS: 'sharrix_local_invoice_counters',
   BLOCKED_DATES: 'sharrix_local_blocked_dates',
   BLOCKED_SLOTS: 'sharrix_local_blocked_slots',
   SERVICES: 'sharrix_local_services',
@@ -29,6 +44,19 @@ export const STORAGE_KEYS = {
   SUPABASE_URL: 'sharrix_supabase_url',
   SUPABASE_KEY: 'sharrix_supabase_anon_key',
 } as const;
+
+export const DEFAULT_PAYMENT_CONFIG: PaymentConfig = {
+  upiId:
+    (import.meta.env.VITE_STUDIO_UPI_ID as string | undefined)?.trim() ||
+    '7507726146@okbizaxis',
+  businessName:
+    (import.meta.env.VITE_STUDIO_UPI_NAME as string | undefined)?.trim() ||
+    'Sharrix Studios',
+  hourlyRate: DEFAULT_HOURLY_RATE,
+  taxPercent: 0,
+  gstin: '',
+  invoicePrefix: 'SHX-INV',
+};
 
 export const DEFAULT_STUDIO: StudioProfile = {
   name: 'Sharrix Studios',
@@ -45,7 +73,20 @@ export const DEFAULT_STUDIO: StudioProfile = {
     'https://www.google.com/maps/dir//Thergaon,+Pimpri-Chinchwad,+Maharashtra+411033',
   mapEmbedUrl:
     'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3781.365416248317!2d73.7820!3d18.6015!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3bc2b9a7fbffffff%3A0x1234567890abcdef!2sThergaon%2C%20Pimpri-Chinchwad%2C%20Maharashtra%20411033!5e0!3m2!1sen!2sin!4v1700000000000!5m2!1sen!2sin',
-  timeSlots: ['10:00 AM', '12:00 PM', '02:00 PM', '04:00 PM', '06:00 PM', '08:00 PM'],
+  timeSlots: [
+    '10:00 AM',
+    '11:00 AM',
+    '12:00 PM',
+    '01:00 PM',
+    '02:00 PM',
+    '03:00 PM',
+    '04:00 PM',
+    '05:00 PM',
+    '06:00 PM',
+    '07:00 PM',
+    '08:00 PM',
+    '09:00 PM',
+  ],
   durations: [
     '1 Hour',
     '2 Hours',
@@ -55,15 +96,15 @@ export const DEFAULT_STUDIO: StudioProfile = {
     '6 Hours',
     '7 Hours',
     '8 Hours',
-    '8+ Hours (Custom Project)',
   ],
-  defaultService: 'Music Production',
+  defaultService: 'Recording Sessions',
   pricing: {
-    'Music Production': 4000,
-    'Professional Recording': 1200,
+    'Recording Sessions': DEFAULT_HOURLY_RATE,
+    'Professional Recording': DEFAULT_HOURLY_RATE,
     'Mix & Master': 2500,
     'Release & Streaming': 1500,
   },
+  payment: DEFAULT_PAYMENT_CONFIG,
 };
 
 export function getStudioProfile(): StudioProfile {
@@ -71,10 +112,15 @@ export function getStudioProfile(): StudioProfile {
     const raw = localStorage.getItem(STORAGE_KEYS.SETTINGS);
     if (raw) {
       const saved = JSON.parse(raw) as Partial<StudioProfile>;
+      const mergedPayment: PaymentConfig = {
+        ...DEFAULT_PAYMENT_CONFIG,
+        ...(saved.payment || {}),
+      };
       return {
         ...DEFAULT_STUDIO,
         ...saved,
         directContact: saved.directContact || DEFAULT_STUDIO.directContact,
+        payment: mergedPayment,
       };
     }
   } catch {
@@ -84,9 +130,22 @@ export function getStudioProfile(): StudioProfile {
 }
 
 export function saveStudioProfile(partial: Partial<StudioProfile>): StudioProfile {
-  const updated = { ...getStudioProfile(), ...partial };
+  const current = getStudioProfile();
+  const updated: StudioProfile = {
+    ...current,
+    ...partial,
+    payment: partial.payment ? { ...current.payment, ...partial.payment } : current.payment,
+  };
   localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(updated));
   return updated;
+}
+
+export function getPaymentConfig(): PaymentConfig {
+  const cfg = getStudioProfile().payment;
+  return {
+    ...cfg,
+    upiId: (cfg.upiId || '').trim() || DEFAULT_PAYMENT_CONFIG.upiId,
+  };
 }
 
 export function buildDirectMessageUrl(phone: string, text?: string): string {
@@ -94,6 +153,137 @@ export function buildDirectMessageUrl(phone: string, text?: string): string {
   const normalized = clean.length === 10 ? `91${clean}` : clean;
   const base = `https://wa.me/${normalized}`;
   return text ? `${base}?text=${encodeURIComponent(text)}` : base;
+}
+
+/**
+ * Generates a clickable HTTPS payment launcher link (safe & tappable in WhatsApp)
+ * that auto-opens the client's UPI app with the studio UPI ID and exact amount prefilled.
+ */
+export function buildHostedPaymentUrl(params: {
+  reference: string;
+  amount: number;
+  customerName?: string;
+  service?: string;
+  bookingDate?: string;
+  timeSlot?: string;
+  durationHours?: number;
+  hourlyRate?: number;
+}): string {
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'https://sharrixstudios.com';
+  const query = new URLSearchParams({
+    ref: params.reference,
+    am: (Number(params.amount) || 0).toFixed(2),
+  });
+  if (params.customerName) query.set('name', params.customerName);
+  if (params.service) query.set('service', params.service);
+  if (params.bookingDate) query.set('date', params.bookingDate);
+  if (params.timeSlot) query.set('slot', params.timeSlot);
+  if (params.durationHours) query.set('hrs', String(params.durationHours));
+  if (params.hourlyRate) query.set('rate', String(params.hourlyRate));
+  return `${origin}/pay?${query.toString()}`;
+}
+
+export function buildPaymentLinkWhatsAppUrl(params: {
+  phone: string;
+  customerName: string;
+  reference: string;
+  service: string;
+  bookingDate: string;
+  timeSlot: string;
+  endTime: string;
+  durationLabel: string;
+  durationHours: number;
+  hourlyRate: number;
+  grandTotal: number;
+  upiId?: string;
+  studioName?: string;
+}): string {
+  const upiId = (params.upiId || getPaymentConfig().upiId || '7507726146@okbizaxis').trim();
+  const studioName = params.studioName || getStudioProfile().name;
+  const formattedAmt = `₹${Number(params.grandTotal).toLocaleString('en-IN', {
+    minimumFractionDigits: params.grandTotal % 1 !== 0 ? 2 : 0,
+    maximumFractionDigits: 2,
+  })}`;
+  const payUrl = buildHostedPaymentUrl({
+    reference: params.reference,
+    amount: params.grandTotal,
+    customerName: params.customerName,
+    service: params.service,
+    bookingDate: params.bookingDate,
+    timeSlot: params.timeSlot,
+    durationHours: params.durationHours,
+    hourlyRate: params.hourlyRate,
+  });
+
+  const message = `Hello ${params.customerName},
+Your ${params.service} booking at ${studioName} is received!
+
+Booking ID: ${params.reference}
+Date: ${params.bookingDate}
+Time: ${params.timeSlot} – ${params.endTime} (${params.durationLabel})
+Grand Total: ${formattedAmt}
+
+Tap the link below to open your UPI app with the exact amount (${formattedAmt}) auto-filled:
+${payUrl}
+
+UPI ID: ${upiId}
+
+After paying, please reply with your 12-digit UTR / transaction reference so we can verify your payment and send your official PDF invoice.`;
+
+  return buildDirectMessageUrl(params.phone, message);
+}
+
+export function buildPaymentReminderWhatsAppUrl(params: {
+  phone: string;
+  customerName: string;
+  reference: string;
+  service: string;
+  bookingDate: string;
+  timeSlot: string;
+  endTime: string;
+  durationLabel: string;
+  durationHours: number;
+  hourlyRate: number;
+  grandTotal: number;
+  upiId?: string;
+  studioName?: string;
+}): string {
+  const upiId = (params.upiId || getPaymentConfig().upiId || '7507726146@okbizaxis').trim();
+  const studioName = params.studioName || getStudioProfile().name;
+  const formattedAmt = `₹${Number(params.grandTotal).toLocaleString('en-IN', {
+    minimumFractionDigits: params.grandTotal % 1 !== 0 ? 2 : 0,
+    maximumFractionDigits: 2,
+  })}`;
+  const payUrl = buildHostedPaymentUrl({
+    reference: params.reference,
+    amount: params.grandTotal,
+    customerName: params.customerName,
+    service: params.service,
+    bookingDate: params.bookingDate,
+    timeSlot: params.timeSlot,
+    durationHours: params.durationHours,
+    hourlyRate: params.hourlyRate,
+  });
+
+  const message = `Hello ${params.customerName},
+This is a friendly payment reminder from ${studioName} for your upcoming session.
+
+Booking ID: ${params.reference}
+Date: ${params.bookingDate}
+Time: ${params.timeSlot} – ${params.endTime} (${params.durationLabel})
+Pending Amount: ${formattedAmt}
+
+Tap here to pay instantly via UPI (auto-filled):
+${payUrl}
+
+UPI ID: ${upiId}
+
+Please complete payment and share your UTR / transaction reference so we can confirm your slot and send your PDF invoice. Thank you!`;
+
+  return buildDirectMessageUrl(params.phone, message);
 }
 
 export function getSupabaseConfig(): { url: string; anonKey: string } {

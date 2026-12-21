@@ -70,10 +70,14 @@ export function ServicesPage() {
                         type="button"
                         className={`btn ${srv.is_popular ? 'btn-primary' : 'btn-secondary'} btn-sm`}
                         onClick={() =>
-                          openBooking(srv.title === 'Music Production' ? 'Music Production' : 'Enquiry')
+                          openBooking(
+                            srv.title.toLowerCase().includes('recording')
+                              ? 'Recording Sessions'
+                              : 'Enquiry'
+                          )
                         }
                       >
-                        {srv.title === 'Music Production' ? 'Book Session' : 'Enquire'}
+                        {srv.title.toLowerCase().includes('recording') ? 'Book Session' : 'Enquire'}
                       </button>
                     </div>
                   </div>
@@ -107,7 +111,7 @@ export function ServicesPage() {
             <div className="cta-panel">
               <div>
                 <h2>Ready to reserve your session?</h2>
-                <p>Select Music Production to lock a slot or submit a quick project enquiry.</p>
+                <p>Select Recording Sessions (₹1,000/hour) to lock a slot or submit a quick project enquiry.</p>
               </div>
               <div className="cta-actions">
                 <Link to="/booking" className="btn btn-on-orange btn-lg">Book Session</Link>

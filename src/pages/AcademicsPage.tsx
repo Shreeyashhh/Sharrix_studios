@@ -1,9 +1,11 @@
+import { FormEvent, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { Reveal } from '../components/Reveal';
 import { ParallaxFrame } from '../components/ParallaxFrame';
-import { useBookingModal } from '../context/BookingModalContext';
-import { IconCheck } from '../components/Icons';
+import { IconCheck, IconMessage } from '../components/Icons';
+import { buildDirectMessageUrl, getStudioProfile } from '../lib/config';
+import { createEnquiry } from '../lib/supabase';
 
 const PROGRAMS = [
   {
@@ -73,8 +75,87 @@ const FORMAT_POINTS = [
   },
 ];
 
+const EXPERIENCE_LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
+const BATCH_SCHEDULES = ['Weekday Evening', 'Weekend Batch', 'Flexible / Not Sure'];
+
 export function AcademicsPage() {
-  const { openBooking } = useBookingModal();
+  const studio = getStudioProfile();
+  const formSectionRef = useRef<HTMLElement>(null);
+
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [program, setProgram] = useState(PROGRAMS[1].title);
+  const [experience, setExperience] = useState(EXPERIENCE_LEVELS[0]);
+  const [schedule, setSchedule] = useState(BATCH_SCHEDULES[1]);
+  const [goals, setGoals] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [submittedData, setSubmittedData] = useState<{
+    name: string;
+    phone: string;
+    program: string;
+    experience: string;
+    schedule: string;
+    message: string;
+  } | null>(null);
+
+  const jumpToEnquiry = (selectedProgram?: string) => {
+    if (selectedProgram) setProgram(selectedProgram);
+    setSubmittedData(null);
+    setErrorMsg('');
+    formSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+
+    if (fullName.trim().length < 2) {
+      setErrorMsg('Please enter your full name.');
+      return;
+    }
+    if (phone.trim().length < 7) {
+      setErrorMsg('Please enter a valid WhatsApp / phone number.');
+      return;
+    }
+
+    const compiledMessage = [
+      `Program: ${program}`,
+      `Experience Level: ${experience}`,
+      `Preferred Schedule: ${schedule}`,
+      goals.trim() ? `Goals: ${goals.trim()}` : '',
+    ]
+      .filter(Boolean)
+      .join(' | ');
+
+    setSubmitting(true);
+    try {
+      await createEnquiry({
+        name: fullName.trim(),
+        phone: phone.trim(),
+        email: email.trim() || undefined,
+        service: `Academics — ${program}`,
+        message: compiledMessage,
+      });
+      setSubmittedData({
+        name: fullName.trim(),
+        phone: phone.trim(),
+        program,
+        experience,
+        schedule,
+        message: goals.trim(),
+      });
+      setFullName('');
+      setPhone('');
+      setEmail('');
+      setGoals('');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not submit enquiry.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <Layout alwaysScrolledHeader>
@@ -95,7 +176,7 @@ export function AcademicsPage() {
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={() => openBooking('Enquiry')}
+                onClick={() => jumpToEnquiry()}
               >
                 Request Syllabus
               </button>
@@ -132,7 +213,7 @@ export function AcademicsPage() {
                         type="button"
                         className={`btn ${prog.highlighted ? 'btn-on-orange' : 'btn-secondary'}`}
                         style={{ width: '100%' }}
-                        onClick={() => openBooking('Enquiry')}
+                        onClick={() => jumpToEnquiry(prog.title)}
                       >
                         Enquire for Next Batch
                       </button>
@@ -167,7 +248,15 @@ export function AcademicsPage() {
                   Every session combines structured listening, live project breakdowns, and
                   hands-on recording so you leave with finished tracks—not just notes.
                 </p>
-                <div className="pillars-grid" style={{ gridTemplateColumns: '1fr 1fr', border: 'none', borderTop: '1px solid var(--line)', marginTop: '0.5rem' }}>
+                <div
+                  className="pillars-grid"
+                  style={{
+                    gridTemplateColumns: '1fr 1fr',
+                    border: 'none',
+                    borderTop: '1px solid var(--line)',
+                    marginTop: '0.5rem',
+                  }}
+                >
                   {FORMAT_POINTS.map((pt) => (
                     <div
                       key={pt.num}
@@ -187,31 +276,229 @@ export function AcademicsPage() {
           </div>
         </section>
 
-        <section className="section">
-          <div className="container">
-            <div className="cta-panel">
-              <div>
-                <h2>Ready to start your next batch?</h2>
-                <p>
-                  Visit the studio in Thergaon for a quick walkthrough and choose the program that
-                  fits your goals and schedule.
+        {/* Dedicated Academics Enquiry Form */}
+        <section className="section" id="academics-enquiry" ref={formSectionRef}>
+          <div className="container" style={{ maxWidth: '880px' }}>
+            <div className="section-header-center" style={{ marginBottom: '2.25rem' }}>
+              <Reveal><span className="eyebrow center">Admissions &amp; Syllabus</span></Reveal>
+              <Reveal variant="mask" delay={80}>
+                <h2 className="section-title" style={{ fontSize: 'clamp(1.9rem, 3.2vw, 2.8rem)' }}>
+                  Academics Enquiry Form
+                </h2>
+              </Reveal>
+              <Reveal delay={130}>
+                <p className="section-subtitle" style={{ margin: '0.6rem auto 0' }}>
+                  Tell us which program interests you and our mentor team will share upcoming batch
+                  dates, syllabus PDF, and studio tour availability.
                 </p>
-              </div>
-              <div className="cta-actions">
-                <button
-                  type="button"
-                  className="btn btn-on-orange btn-lg"
-                  onClick={() => openBooking('Enquiry')}
+              </Reveal>
+            </div>
+
+            <div className="booking-wizard-card">
+              {submittedData ? (
+                <div className="confirmation-card">
+                  <div className="confirmation-icon">
+                    <IconCheck size={28} />
+                  </div>
+                  <div>
+                    <span className="eyebrow center" style={{ marginBottom: '0.5rem' }}>
+                      Enquiry Received
+                    </span>
+                    <h3 style={{ fontSize: 'clamp(1.5rem, 2.6vw, 2rem)' }}>
+                      We&apos;ve saved your seat enquiry
+                    </h3>
+                    <p style={{ maxWidth: '460px', marginTop: '0.45rem' }}>
+                      Thank you, <strong>{submittedData.name}</strong>. Our admissions team will
+                      contact you on <strong>{submittedData.phone}</strong> with batch schedules
+                      and syllabus details.
+                    </p>
+                  </div>
+                  <div
+                    className="booking-summary-box"
+                    style={{ textAlign: 'left', width: '100%', maxWidth: '480px' }}
+                  >
+                    <div><strong>Program:</strong> {submittedData.program}</div>
+                    <div><strong>Experience:</strong> {submittedData.experience}</div>
+                    <div><strong>Preferred Batch:</strong> {submittedData.schedule}</div>
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: '0.75rem',
+                      flexWrap: 'wrap',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <a
+                      href={buildDirectMessageUrl(
+                        studio.directContact,
+                        `Hello ${studio.name}, I submitted an Academics enquiry.\nName: ${submittedData.name}\nPhone: ${submittedData.phone}\nProgram: ${submittedData.program}\nLevel: ${submittedData.experience}\nPreferred Batch: ${submittedData.schedule}${submittedData.message ? `\nGoals: ${submittedData.message}` : ''}`
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-primary"
+                    >
+                      <IconMessage size={16} />
+                      <span>Message on WhatsApp</span>
+                    </a>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => setSubmittedData(null)}
+                    >
+                      Submit Another Enquiry
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <form
+                  onSubmit={handleSubmit}
+                  style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}
                 >
-                  Book a Consultation
-                </button>
-                <Link
-                  to="/services"
-                  className="btn btn-outline-light btn-lg"
-                >
-                  View Studio Services
-                </Link>
-              </div>
+                  {errorMsg && (
+                    <div className="slot-notice" role="alert">
+                      {errorMsg}
+                    </div>
+                  )}
+
+                  <div className="form-row">
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="acad-name">
+                        Full Name *
+                      </label>
+                      <input
+                        id="acad-name"
+                        type="text"
+                        required
+                        className="form-input"
+                        placeholder="Your full name"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="acad-phone">
+                        WhatsApp / Phone Number *
+                      </label>
+                      <input
+                        id="acad-phone"
+                        type="tel"
+                        required
+                        className="form-input"
+                        placeholder="+91 98765 43210"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="form-row">
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="acad-email">
+                        Email (Optional)
+                      </label>
+                      <input
+                        id="acad-email"
+                        type="email"
+                        className="form-input"
+                        placeholder="you@example.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="acad-program">
+                        Program of Interest
+                      </label>
+                      <select
+                        id="acad-program"
+                        className="form-select"
+                        value={program}
+                        onChange={(e) => setProgram(e.target.value)}
+                      >
+                        {PROGRAMS.map((p) => (
+                          <option key={p.id} value={p.title}>
+                            {p.title} ({p.price})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="form-row">
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="acad-exp">
+                        Current Experience Level
+                      </label>
+                      <select
+                        id="acad-exp"
+                        className="form-select"
+                        value={experience}
+                        onChange={(e) => setExperience(e.target.value)}
+                      >
+                        {EXPERIENCE_LEVELS.map((lvl) => (
+                          <option key={lvl} value={lvl}>
+                            {lvl}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label" htmlFor="acad-schedule">
+                        Preferred Batch Timing
+                      </label>
+                      <select
+                        id="acad-schedule"
+                        className="form-select"
+                        value={schedule}
+                        onChange={(e) => setSchedule(e.target.value)}
+                      >
+                        {BATCH_SCHEDULES.map((b) => (
+                          <option key={b} value={b}>
+                            {b}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="acad-goals">
+                      Your Musical Goals or Questions (Optional)
+                    </label>
+                    <textarea
+                      id="acad-goals"
+                      rows={4}
+                      className="form-textarea"
+                      placeholder="Genres you want to produce, DAW you currently use, or any questions..."
+                      value={goals}
+                      onChange={(e) => setGoals(e.target.value)}
+                    />
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '0.85rem',
+                      marginTop: '0.35rem',
+                    }}
+                  >
+                    <Link to="/services" className="btn btn-secondary btn-sm">
+                      View Studio Services
+                    </Link>
+                    <button
+                      type="submit"
+                      className="btn btn-primary btn-lg"
+                      disabled={submitting}
+                    >
+                      {submitting ? 'Submitting Enquiry...' : 'Submit Academics Enquiry'}
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
           </div>
         </section>

@@ -1,20 +1,41 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AdminLayout } from './AdminLayout';
 import { useToast } from '../../context/ToastContext';
-import { buildDirectMessageUrl, getStudioProfile } from '../../lib/config';
+import {
+  calculateRecordingPricing,
+  computeSessionEndTime,
+  formatDurationLabel,
+  formatINR,
+  parseDurationHours,
+} from '../../lib/booking-math';
+import {
+  buildDirectMessageUrl,
+  buildPaymentLinkWhatsAppUrl,
+  buildPaymentReminderWhatsAppUrl,
+  getPaymentConfig,
+  getStudioProfile,
+} from '../../lib/config';
+import { generateInvoicePdfBlob, shareInvoicePdfToClient } from '../../lib/invoice-pdf';
 import {
   BookingRecord,
-  calculateBookingFee,
   closeSlot,
   createBooking,
   deleteBooking,
   getAllBookings,
+  getBookingTotal,
   getClosedSlotsForDate,
   getEnquiries,
+  getInvoiceByBookingId,
+  getSignedInvoiceUrl,
+  markInvoiceResent,
   openSlot,
+  PaymentStatus,
+  storeInvoicePdf,
   updateBookingStatus,
 } from '../../lib/supabase';
 import {
+  IconCheck,
   IconClose,
   IconDownload,
   IconMessage,
@@ -23,9 +44,24 @@ import {
   IconTrash,
 } from '../../components/Icons';
 
+const WALKIN_DURATIONS = [1, 2, 3, 4, 5, 6, 7, 8];
+
+function paymentBadgeClass(status?: PaymentStatus): string {
+  if (status === 'PAID') return 'confirmed';
+  if (status === 'PAYMENT_REJECTED') return 'cancelled';
+  return 'pending';
+}
+
+function paymentBadgeLabel(status?: PaymentStatus): string {
+  if (status === 'PAID') return 'PAID';
+  if (status === 'PAYMENT_REJECTED') return 'REJECTED';
+  return 'PENDING';
+}
+
 export function AdminDashboardPage() {
   const { showToast } = useToast();
   const studio = useMemo(() => getStudioProfile(), []);
+  const payCfg = useMemo(() => getPaymentConfig(), []);
   const todayStr = new Date().toISOString().split('T')[0];
 
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
@@ -41,12 +77,10 @@ export function AdminDashboardPage() {
   const [walkIn, setWalkIn] = useState({
     customer_name: '',
     customer_phone: '',
-    service: 'Music Production',
-    duration: '2 Hours',
+    service: 'Recording Sessions',
+    duration_hours: 2,
     booking_date: todayStr,
     time_slot: studio.timeSlots[0],
-    status: 'Confirmed',
-    estimated_amount: '',
     project_notes: '',
   });
 
@@ -95,19 +129,22 @@ export function AdminDashboardPage() {
 
   const metrics = useMemo(() => {
     const todayActive = bookings.filter(
-      (b) => b.booking_date === todayStr && ['Pending', 'Confirmed', 'In Progress'].includes(b.status)
+      (b) =>
+        b.booking_date === todayStr && ['Pending', 'Confirmed', 'In Progress'].includes(b.status)
     );
-    const totalValue = bookings.reduce(
-      (sum, b) =>
-        b.status === 'Cancelled'
-          ? sum
-          : sum + (b.estimated_amount ?? calculateBookingFee(b.service, b.duration)),
+    const pendingPayments = bookings.filter(
+      (b) =>
+        b.status !== 'Cancelled' &&
+        (b.payment_status || 'PAYMENT_PENDING') === 'PAYMENT_PENDING'
+    ).length;
+    const verifiedRevenue = bookings.reduce(
+      (sum, b) => (b.payment_status === 'PAID' ? sum + (b.amount_paid || getBookingTotal(b)) : sum),
       0
     );
     return {
       todayCount: todayActive.length,
-      pending: bookings.filter((b) => b.status === 'Pending').length,
-      totalValue,
+      pendingPayments,
+      verifiedRevenue,
       unreadEnquiries,
     };
   }, [bookings, todayStr, unreadEnquiries]);
@@ -156,10 +193,66 @@ export function AdminDashboardPage() {
     showToast('Booking removed', 'success');
   };
 
+  const handleSendInvoice = async (b: BookingRecord) => {
+    try {
+      const inv = await getInvoiceByBookingId(b.id);
+      if (!inv) {
+        showToast('Verify payment first to generate an invoice.', 'warning');
+        return;
+      }
+      const blob = await generateInvoicePdfBlob(inv);
+      let signedLink: string | null = null;
+      if (inv.storage_path) {
+        signedLink = await getSignedInvoiceUrl(inv.storage_path);
+      } else {
+        const path = await storeInvoicePdf(inv, blob);
+        if (path) signedLink = await getSignedInvoiceUrl(path);
+      }
+      const msg = `Hello ${inv.customer_name}, thank you for recording with ${studio.name}!
+Invoice No: ${inv.invoice_number}
+Booking ID: ${inv.booking_reference}
+Service: ${inv.service_name}
+Session: ${inv.session_date}, ${inv.session_time_slot} - ${inv.session_end_time} (${formatDurationLabel(inv.duration_hours)})
+Grand Total Paid: ${formatINR(inv.amount_paid, true)}
+Verified UTR: ${inv.transaction_reference}
+Status: ${inv.payment_status}${signedLink ? `\n\nDownload PDF Invoice (24h link): ${signedLink}` : '\n\n(PDF invoice attached with this message.)'}`;
+      const outcome = await shareInvoicePdfToClient({
+        invoice: inv,
+        pdfBlob: blob,
+        studioName: studio.name,
+        signedUrl: signedLink,
+        whatsappUrl: buildDirectMessageUrl(inv.customer_phone, msg),
+      });
+      if (outcome !== 'cancelled') {
+        await markInvoiceResent(inv.id);
+        showToast(
+          outcome === 'shared'
+            ? `Shared ${inv.invoice_number}.pdf`
+            : `${inv.invoice_number}.pdf downloaded — attach it in the opened WhatsApp chat.`,
+          'success'
+        );
+      }
+    } catch {
+      showToast('Could not share PDF invoice', 'error');
+    }
+  };
+
   const handleExportCSV = () => {
     if (filtered.length === 0) return;
     const esc = (s: string) => `"${(s || '').replace(/"/g, '""')}"`;
-    const headers = ['Reference', 'Date', 'Time', 'Duration', 'Client', 'Phone', 'Service', 'Estimate (INR)', 'Status', 'Notes'];
+    const headers = [
+      'Reference',
+      'Date',
+      'Time',
+      'Duration',
+      'Client',
+      'Phone',
+      'Service',
+      'Total (INR)',
+      'Payment Status',
+      'Booking Status',
+      'Notes',
+    ];
     const csv = [
       headers.join(','),
       ...filtered.map((b) =>
@@ -171,7 +264,8 @@ export function AdminDashboardPage() {
           esc(b.customer_name),
           esc(b.customer_phone),
           esc(b.service),
-          b.estimated_amount ?? calculateBookingFee(b.service, b.duration),
+          getBookingTotal(b),
+          esc(paymentBadgeLabel(b.payment_status)),
           esc(b.status),
           esc(b.project_notes || ''),
         ].join(',')
@@ -186,42 +280,50 @@ export function AdminDashboardPage() {
     URL.revokeObjectURL(url);
   };
 
+  const walkInPricing = useMemo(
+    () =>
+      calculateRecordingPricing(walkIn.duration_hours, payCfg.hourlyRate, payCfg.taxPercent),
+    [walkIn.duration_hours, payCfg.hourlyRate, payCfg.taxPercent]
+  );
+
   const handleAddWalkIn = async (e: FormEvent) => {
     e.preventDefault();
     try {
       await createBooking({
-        ...walkIn,
-        project_notes: walkIn.project_notes || 'Walk-in session',
-        estimated_amount: walkIn.estimated_amount ? Number(walkIn.estimated_amount) : null,
+        customer_name: walkIn.customer_name,
+        customer_phone: walkIn.customer_phone,
+        service: walkIn.service,
+        duration: formatDurationLabel(walkIn.duration_hours),
+        duration_hours: walkIn.duration_hours,
+        booking_date: walkIn.booking_date,
+        time_slot: walkIn.time_slot,
+        status: 'Pending',
+        project_notes: walkIn.project_notes || 'Walk-in recording session',
       });
       setWalkInOpen(false);
       setWalkIn({
         customer_name: '',
         customer_phone: '',
-        service: 'Music Production',
-        duration: '2 Hours',
+        service: 'Recording Sessions',
+        duration_hours: 2,
         booking_date: todayStr,
         time_slot: studio.timeSlots[0],
-        status: 'Confirmed',
-        estimated_amount: '',
         project_notes: '',
       });
       await refresh();
-      showToast('Walk-in booking added', 'success');
+      showToast('Walk-in booking created (PAYMENT_PENDING — verify in Payments)', 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not add booking', 'error');
     }
   };
 
   const todayActiveBookings = bookings.filter(
-    (b) => b.booking_date === todayStr && ['Pending', 'Confirmed', 'In Progress'].includes(b.status)
+    (b) =>
+      b.booking_date === todayStr && ['Pending', 'Confirmed', 'In Progress'].includes(b.status)
   );
 
   const filteredTotal = filtered.reduce(
-    (sum, b) =>
-      b.status === 'Cancelled'
-        ? sum
-        : sum + (b.estimated_amount ?? calculateBookingFee(b.service, b.duration)),
+    (sum, b) => (b.status === 'Cancelled' ? sum : sum + getBookingTotal(b)),
     0
   );
 
@@ -231,7 +333,19 @@ export function AdminDashboardPage() {
       topbarRight={
         <>
           <span className="studio-clock">{clockText}</span>
-          <button type="button" className="a-btn a-btn-primary" onClick={() => setWalkInOpen(true)}>
+          <Link to="/admin/payments" className="a-btn a-btn-ghost">
+            <IconCheck size={14} />
+            <span>Payments</span>
+          </Link>
+          <Link to="/admin/invoices" className="a-btn a-btn-ghost">
+            <IconDownload size={14} />
+            <span>Invoices</span>
+          </Link>
+          <button
+            type="button"
+            className="a-btn a-btn-primary"
+            onClick={() => setWalkInOpen(true)}
+          >
             <IconPlus size={14} />
             <span>Add Booking</span>
           </button>
@@ -241,24 +355,36 @@ export function AdminDashboardPage() {
       {/* Clean KPIs */}
       <div className="metrics-grid">
         <div className="metric-card">
-          <div className="metric-label"><span>Today&apos;s Sessions</span></div>
+          <div className="metric-label">
+            <span>Today&apos;s Sessions</span>
+          </div>
           <div className="metric-value">{metrics.todayCount}</div>
           <div className="metric-sub">Active bookings for {todayStr}</div>
         </div>
         <div className="metric-card">
-          <div className="metric-label"><span>Needs Confirmation</span></div>
-          <div className="metric-value">{metrics.pending}</div>
-          <div className="metric-sub">Pending review</div>
+          <div className="metric-label">
+            <span>Pending Payments</span>
+          </div>
+          <div className="metric-value">{metrics.pendingPayments}</div>
+          <div className="metric-sub">
+            <Link to="/admin/payments" style={{ color: 'var(--a-accent)', fontWeight: 600 }}>
+              Open verification queue →
+            </Link>
+          </div>
         </div>
         <div className="metric-card">
-          <div className="metric-label"><span>Unread Enquiries</span></div>
+          <div className="metric-label">
+            <span>Unread Enquiries</span>
+          </div>
           <div className="metric-value">{metrics.unreadEnquiries}</div>
           <div className="metric-sub">Waiting for a reply</div>
         </div>
         <div className="metric-card">
-          <div className="metric-label"><span>Estimated Total</span></div>
-          <div className="metric-value">₹{metrics.totalValue.toLocaleString('en-IN')}</div>
-          <div className="metric-sub">Active &amp; completed bookings</div>
+          <div className="metric-label">
+            <span>Verified Revenue</span>
+          </div>
+          <div className="metric-value">{formatINR(metrics.verifiedRevenue)}</div>
+          <div className="metric-sub">Manually verified PAID only</div>
         </div>
       </div>
 
@@ -284,6 +410,10 @@ export function AdminDashboardPage() {
                     <span className="status-pill confirmed">Booked</span>
                   </div>
                   <div className="slot-tile-artist">{booked.customer_name}</div>
+                  <div className="slot-tile-meta">
+                    {formatDurationLabel(booked.duration_hours || parseDurationHours(booked.duration))} &bull;{' '}
+                    {paymentBadgeLabel(booked.payment_status)}
+                  </div>
                   <a
                     href={buildDirectMessageUrl(
                       booked.customer_phone,
@@ -347,7 +477,9 @@ export function AdminDashboardPage() {
         <div className="admin-card-header">
           <div>
             <h3 className="admin-card-title">All Bookings</h3>
-            <p className="admin-card-sub">Update status or message any client directly.</p>
+            <p className="admin-card-sub">
+              Update booking status, verify payments in the Payments tab, or message any client.
+            </p>
           </div>
           <button type="button" className="a-btn a-btn-ghost" onClick={handleExportCSV}>
             <IconDownload size={14} />
@@ -381,7 +513,11 @@ export function AdminDashboardPage() {
               ))}
             </div>
 
-            <select className="admin-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <select
+              className="admin-select"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
               <option value="all">All Statuses</option>
               <option value="Pending">Pending</option>
               <option value="Confirmed">Confirmed</option>
@@ -399,7 +535,8 @@ export function AdminDashboardPage() {
                 <th>Reference</th>
                 <th>Client</th>
                 <th>Date &amp; Time</th>
-                <th>Estimate</th>
+                <th>Amount</th>
+                <th>Payment</th>
                 <th>Status</th>
                 <th>Contact</th>
                 <th>Remove</th>
@@ -408,13 +545,16 @@ export function AdminDashboardPage() {
             <tbody>
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={{ textAlign: 'center', color: 'var(--a-dim)', padding: '2.5rem' }}>
+                  <td
+                    colSpan={8}
+                    style={{ textAlign: 'center', color: 'var(--a-dim)', padding: '2.5rem' }}
+                  >
                     No bookings match this filter.
                   </td>
                 </tr>
               ) : (
                 filtered.map((b) => {
-                  const fee = b.estimated_amount ?? calculateBookingFee(b.service, b.duration);
+                  const total = getBookingTotal(b);
                   return (
                     <tr key={b.id}>
                       <td className="ref-cell">{b.reference}</td>
@@ -424,10 +564,17 @@ export function AdminDashboardPage() {
                       </td>
                       <td>
                         <div>{b.booking_date}</div>
-                        <div className="muted-cell">{b.time_slot} &bull; {b.duration}</div>
+                        <div className="muted-cell">
+                          {b.time_slot} &bull; {b.duration}
+                        </div>
                       </td>
                       <td style={{ fontWeight: 600, fontFamily: 'var(--font-heading)' }}>
-                        ₹{fee.toLocaleString('en-IN')}
+                        {formatINR(total)}
+                      </td>
+                      <td>
+                        <span className={`status-pill ${paymentBadgeClass(b.payment_status)}`}>
+                          {paymentBadgeLabel(b.payment_status)}
+                        </span>
                       </td>
                       <td>
                         <select
@@ -444,22 +591,95 @@ export function AdminDashboardPage() {
                         </select>
                       </td>
                       <td>
-                        <a
-                          href={buildDirectMessageUrl(
-                            b.customer_phone,
-                            `Hello ${b.customer_name}, regarding your booking (${b.reference}) on ${b.booking_date} at ${b.time_slot} with Sharrix Studios.`
+                        <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                          {b.payment_status === 'PAID' ? (
+                            <button
+                              type="button"
+                              className="a-btn a-btn-msg"
+                              style={{ padding: '0.34rem 0.62rem', fontSize: '0.73rem' }}
+                              onClick={() => handleSendInvoice(b)}
+                            >
+                              <IconMessage size={13} />
+                              <span>Send Invoice</span>
+                            </button>
+                          ) : (
+                            <>
+                              <a
+                                href={buildPaymentLinkWhatsAppUrl({
+                                  phone: b.customer_phone,
+                                  customerName: b.customer_name,
+                                  reference: b.reference,
+                                  service: b.service,
+                                  bookingDate: b.booking_date,
+                                  timeSlot: b.time_slot,
+                                  endTime: computeSessionEndTime(
+                                    b.time_slot,
+                                    b.duration_hours || parseDurationHours(b.duration)
+                                  ),
+                                  durationLabel: b.duration,
+                                  durationHours: b.duration_hours || parseDurationHours(b.duration),
+                                  hourlyRate: b.hourly_rate || payCfg.hourlyRate,
+                                  grandTotal: total,
+                                  upiId: payCfg.upiId,
+                                  studioName: studio.name,
+                                })}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="a-btn a-btn-primary"
+                                style={{ padding: '0.34rem 0.62rem', fontSize: '0.73rem' }}
+                              >
+                                Pay Link
+                              </a>
+                              <a
+                                href={buildPaymentReminderWhatsAppUrl({
+                                  phone: b.customer_phone,
+                                  customerName: b.customer_name,
+                                  reference: b.reference,
+                                  service: b.service,
+                                  bookingDate: b.booking_date,
+                                  timeSlot: b.time_slot,
+                                  endTime: computeSessionEndTime(
+                                    b.time_slot,
+                                    b.duration_hours || parseDurationHours(b.duration)
+                                  ),
+                                  durationLabel: b.duration,
+                                  durationHours: b.duration_hours || parseDurationHours(b.duration),
+                                  hourlyRate: b.hourly_rate || payCfg.hourlyRate,
+                                  grandTotal: total,
+                                  upiId: payCfg.upiId,
+                                  studioName: studio.name,
+                                })}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="a-btn a-btn-ghost"
+                                style={{ padding: '0.34rem 0.62rem', fontSize: '0.73rem' }}
+                              >
+                                Remind
+                              </a>
+                            </>
                           )}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="a-btn a-btn-msg"
-                          style={{ padding: '0.38rem 0.78rem', fontSize: '0.76rem' }}
-                        >
-                          <IconMessage size={13} />
-                          <span>Message</span>
-                        </a>
+                          <a
+                            href={buildDirectMessageUrl(
+                              b.customer_phone,
+                              `Hello ${b.customer_name}, regarding your booking (${b.reference}) on ${b.booking_date} at ${b.time_slot} with Sharrix Studios.`
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="a-btn a-btn-msg"
+                            style={{ padding: '0.34rem 0.62rem', fontSize: '0.73rem' }}
+                          >
+                            <IconMessage size={13} />
+                            <span>Message</span>
+                          </a>
+                        </div>
                       </td>
                       <td>
-                        <button type="button" className="icon-btn danger" onClick={() => handleDelete(b.id)} aria-label={`Delete ${b.reference}`}>
+                        <button
+                          type="button"
+                          className="icon-btn danger"
+                          onClick={() => handleDelete(b.id)}
+                          aria-label={`Delete ${b.reference}`}
+                        >
                           <IconTrash size={14} />
                         </button>
                       </td>
@@ -472,8 +692,12 @@ export function AdminDashboardPage() {
         </div>
 
         <div className="table-footer-bar">
-          <span>Showing <strong>{filtered.length}</strong> booking{filtered.length === 1 ? '' : 's'}</span>
-          <span>Estimated Total: <strong>₹{filteredTotal.toLocaleString('en-IN')}</strong></span>
+          <span>
+            Showing <strong>{filtered.length}</strong> booking{filtered.length === 1 ? '' : 's'}
+          </span>
+          <span>
+            Expected Total: <strong>{formatINR(filteredTotal)}</strong>
+          </span>
         </div>
       </div>
 
@@ -482,8 +706,13 @@ export function AdminDashboardPage() {
         <div className="admin-modal-backdrop" onClick={() => setWalkInOpen(false)}>
           <div className="admin-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="admin-modal-header">
-              <h3>Add New Booking</h3>
-              <button type="button" className="icon-btn" onClick={() => setWalkInOpen(false)} aria-label="Close">
+              <h3>Add Recording Session</h3>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setWalkInOpen(false)}
+                aria-label="Close"
+              >
                 <IconClose size={16} />
               </button>
             </div>
@@ -492,23 +721,55 @@ export function AdminDashboardPage() {
               <div className="form-row">
                 <div className="admin-form-group">
                   <label className="admin-form-label">Client Name *</label>
-                  <input required className="admin-input" value={walkIn.customer_name} onChange={(e) => setWalkIn((f) => ({ ...f, customer_name: e.target.value }))} />
+                  <input
+                    required
+                    className="admin-input"
+                    value={walkIn.customer_name}
+                    onChange={(e) =>
+                      setWalkIn((f) => ({ ...f, customer_name: e.target.value }))
+                    }
+                  />
                 </div>
                 <div className="admin-form-group">
                   <label className="admin-form-label">Phone Number *</label>
-                  <input required className="admin-input" value={walkIn.customer_phone} onChange={(e) => setWalkIn((f) => ({ ...f, customer_phone: e.target.value }))} />
+                  <input
+                    required
+                    className="admin-input"
+                    value={walkIn.customer_phone}
+                    onChange={(e) =>
+                      setWalkIn((f) => ({ ...f, customer_phone: e.target.value }))
+                    }
+                  />
                 </div>
               </div>
 
               <div className="form-row">
                 <div className="admin-form-group">
                   <label className="admin-form-label">Date</label>
-                  <input type="date" required className="admin-input" value={walkIn.booking_date} onChange={(e) => setWalkIn((f) => ({ ...f, booking_date: e.target.value }))} />
+                  <input
+                    type="date"
+                    required
+                    className="admin-input"
+                    value={walkIn.booking_date}
+                    onChange={(e) =>
+                      setWalkIn((f) => ({ ...f, booking_date: e.target.value }))
+                    }
+                  />
                 </div>
                 <div className="admin-form-group">
                   <label className="admin-form-label">Time Slot</label>
-                  <select className="admin-select" value={walkIn.time_slot} onChange={(e) => setWalkIn((f) => ({ ...f, time_slot: e.target.value }))}>
-                    {studio.timeSlots.map((s) => <option key={s} value={s}>{s}</option>)}
+                  <select
+                    className="admin-select"
+                    value={walkIn.time_slot}
+                    onChange={(e) =>
+                      setWalkIn((f) => ({ ...f, time_slot: e.target.value }))
+                    }
+                  >
+                    {studio.timeSlots.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -516,24 +777,61 @@ export function AdminDashboardPage() {
               <div className="form-row">
                 <div className="admin-form-group">
                   <label className="admin-form-label">Duration</label>
-                  <select className="admin-select" value={walkIn.duration} onChange={(e) => setWalkIn((f) => ({ ...f, duration: e.target.value }))}>
-                    {studio.durations.map((d) => <option key={d} value={d}>{d}</option>)}
+                  <select
+                    className="admin-select"
+                    value={walkIn.duration_hours}
+                    onChange={(e) =>
+                      setWalkIn((f) => ({
+                        ...f,
+                        duration_hours: Number(e.target.value),
+                      }))
+                    }
+                  >
+                    {WALKIN_DURATIONS.map((hrs) => (
+                      <option key={hrs} value={hrs}>
+                        {formatDurationLabel(hrs)} — {formatINR(hrs * payCfg.hourlyRate)}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div className="admin-form-group">
-                  <label className="admin-form-label">Estimate (₹ Optional)</label>
-                  <input type="number" className="admin-input" placeholder="Auto-calculated" value={walkIn.estimated_amount} onChange={(e) => setWalkIn((f) => ({ ...f, estimated_amount: e.target.value }))} />
+                  <label className="admin-form-label">Calculated Total</label>
+                  <div
+                    className="admin-input"
+                    style={{ fontWeight: 700, fontFamily: 'var(--font-heading)' }}
+                  >
+                    {formatINR(walkInPricing.total)}
+                  </div>
                 </div>
               </div>
 
               <div className="admin-form-group">
                 <label className="admin-form-label">Notes</label>
-                <input className="admin-input" value={walkIn.project_notes} onChange={(e) => setWalkIn((f) => ({ ...f, project_notes: e.target.value }))} />
+                <input
+                  className="admin-input"
+                  value={walkIn.project_notes}
+                  onChange={(e) =>
+                    setWalkIn((f) => ({ ...f, project_notes: e.target.value }))
+                  }
+                />
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '1rem' }}>
-                <button type="button" className="a-btn a-btn-ghost" onClick={() => setWalkInOpen(false)}>Cancel</button>
-                <button type="submit" className="a-btn a-btn-primary">Save Booking</button>
+              <p style={{ fontSize: '0.78rem', color: 'var(--a-muted)', marginBottom: '0.85rem' }}>
+                Walk-in bookings start as <strong>PAYMENT_PENDING</strong>. Verify payment in the
+                Payments tab to mark PAID and issue the A4 PDF invoice.
+              </p>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
+                <button
+                  type="button"
+                  className="a-btn a-btn-ghost"
+                  onClick={() => setWalkInOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="a-btn a-btn-primary">
+                  Save Booking
+                </button>
               </div>
             </form>
           </div>
