@@ -6,6 +6,9 @@ import {
   evaluateSlotAvailability,
   formatDurationLabel,
   formatINR,
+  getRecordingPackage,
+  RECORDING_PACKAGES,
+  RecordingPackageId,
 } from '../lib/booking-math';
 import { buildDirectMessageUrl, getStudioProfile, PaymentConfig } from '../lib/config';
 import {
@@ -44,11 +47,16 @@ const SESSION_GROUPS = [
 ];
 
 const ENQUIRY_TOPICS = [
+  'Music Production (Full Song)',
   'Mixing & Mastering',
-  'Custom Production',
-  'Academics & Courses',
-  'Music Distribution',
-  'Custom Project',
+  'Vocal Mixing & Tuning',
+  'Beat Making / Custom Instrumental',
+  'Podcast / Voiceover Production',
+  'Film / Ad / Jingle Score',
+  'Sharrix Academics & Courses',
+  'Global Music Distribution',
+  'Album / EP Project Package',
+  'Studio Collaboration / Custom Project',
 ];
 
 function normalizeService(raw?: string): ServiceMode {
@@ -82,6 +90,7 @@ export function BookingWizard({
   const [step, setStep] = useState(1);
   const [service, setService] = useState<ServiceMode>(normalizeService(initialService));
   const [date, setDate] = useState(availableDates[0]?.dateStr || '');
+  const [packageId, setPackageId] = useState<RecordingPackageId>('advance');
   const [durationHours, setDurationHours] = useState(2);
   const [timeSlot, setTimeSlot] = useState('10:00 AM');
 
@@ -100,14 +109,16 @@ export function BookingWizard({
   const [confirmedBooking, setConfirmedBooking] = useState<BookingRecord | null>(null);
   const [confirmedEnquiry, setConfirmedEnquiry] = useState<EnquiryRecord | null>(null);
 
+  const selectedPackage = useMemo(() => getRecordingPackage(packageId), [packageId]);
+
   const pricing = useMemo(
     () =>
       calculateRecordingPricing(
         durationHours,
-        paymentConfig.hourlyRate,
+        selectedPackage.hourlyRate,
         paymentConfig.taxPercent
       ),
-    [durationHours, paymentConfig.hourlyRate, paymentConfig.taxPercent]
+    [durationHours, selectedPackage.hourlyRate, paymentConfig.taxPercent]
   );
 
   useEffect(() => {
@@ -171,13 +182,13 @@ export function BookingWizard({
     setErrorMsg('');
     if (!timeSlot) {
       setErrorMsg('Please select an available time slot.');
-      setStep(3);
+      setStep(4);
       return;
     }
     const check = evaluateSlotAvailability(timeSlot, durationHours, busyIntervals);
     if (!check.available) {
       setErrorMsg(check.reason || 'Selected time slot overlaps an existing booking.');
-      setStep(3);
+      setStep(4);
       return;
     }
     if (fullName.trim().length < 2) {
@@ -192,15 +203,16 @@ export function BookingWizard({
     setSubmitting(true);
     try {
       const saved = await createBooking({
-        service: 'Recording Sessions',
+        service: `Recording Sessions — ${selectedPackage.name}`,
         booking_date: date,
         time_slot: timeSlot,
         duration: formatDurationLabel(durationHours),
         duration_hours: durationHours,
+        hourly_rate: selectedPackage.hourlyRate,
         customer_name: fullName,
         customer_phone: phone,
         customer_email: email,
-        project_notes: notes,
+        project_notes: `[${selectedPackage.name}: ${selectedPackage.mic}]${notes.trim() ? ` ${notes.trim()}` : ''}`,
       });
       setConfirmedBooking(saved);
       onSuccess?.(saved);
@@ -365,7 +377,7 @@ export function BookingWizard({
 
   const steps =
     service === 'Recording Sessions'
-      ? ['Service', 'Date', 'Duration & Slot', 'Details & Confirm']
+      ? ['Service', 'Date', 'Package', 'Duration & Slot', 'Details & Confirm']
       : ['Service', 'Details'];
 
   const selectedEndTime = timeSlot ? computeSessionEndTime(timeSlot, durationHours) : '';
@@ -405,8 +417,8 @@ export function BookingWizard({
               <div className="service-choice-icon"><IconMic size={20} /></div>
               <h4>Recording Sessions</h4>
               <p>
-                Book the Neumann TLM 103 suite at{' '}
-                <strong>{formatINR(paymentConfig.hourlyRate)}/hour</strong> with hourly start times.
+                Beginner (Rode NT1 5th Gen — <strong>₹800/hr</strong>) or Advance (Neumann TLM 103 —{' '}
+                <strong>₹1,000/hr</strong>) with hourly start times.
               </p>
             </button>
 
@@ -417,7 +429,7 @@ export function BookingWizard({
             >
               <div className="service-choice-icon"><IconMessage size={20} /></div>
               <h4>Enquiry</h4>
-              <p>Ask about mixing, custom production, academics, distribution, or projects.</p>
+              <p>Ask about mixing, music production, academics, distribution, or projects.</p>
             </button>
           </div>
 
@@ -548,21 +560,72 @@ export function BookingWizard({
               &larr; Back
             </button>
             <button type="button" className="btn btn-primary" onClick={() => setStep(3)}>
+              Continue to Package &rarr;
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Recording Sessions Flow — Step 3: Beginner vs Advance Package */}
+      {service === 'Recording Sessions' && step === 3 && (
+        <div>
+          <p className="form-label" style={{ marginBottom: '1rem' }}>
+            Select Recording Package
+          </p>
+          <div className="service-two-grid">
+            {RECORDING_PACKAGES.map((pkg) => {
+              const isSelected = packageId === pkg.id;
+              return (
+                <button
+                  type="button"
+                  key={pkg.id}
+                  className={`service-choice-btn${isSelected ? ' selected' : ''}`}
+                  onClick={() => setPackageId(pkg.id)}
+                >
+                  <div className="package-card-head">
+                    <div className="service-choice-icon"><IconMic size={20} /></div>
+                    <span className="package-price-pill">
+                      {formatINR(pkg.hourlyRate)} / hr
+                    </span>
+                  </div>
+                  <h4>{pkg.name}</h4>
+                  <p style={{ fontWeight: 600, fontSize: '0.88rem', opacity: 0.92 }}>
+                    {pkg.mic}
+                  </p>
+                  <p>{pkg.tagline}</p>
+                  <ul className="package-feat-list">
+                    {pkg.features.map((feat) => (
+                      <li key={feat}>
+                        <IconCheck size={13} />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </button>
+              );
+            })}
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2rem', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-secondary" onClick={() => setStep(2)}>
+              &larr; Back
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => setStep(4)}>
               Continue to Duration &amp; Time &rarr;
             </button>
           </div>
         </div>
       )}
 
-      {/* Recording Sessions Flow — Step 3: Duration + Time Slot + Live Pricing */}
-      {service === 'Recording Sessions' && step === 3 && (
+      {/* Recording Sessions Flow — Step 4: Duration + Time Slot + Live Pricing */}
+      {service === 'Recording Sessions' && step === 4 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
           {/* Dynamic Duration Picker */}
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
-              <p className="form-label">Select Session Duration</p>
+              <p className="form-label">Select Session Duration — {selectedPackage.name}</p>
               <span className="rate-chip">
-                {formatINR(paymentConfig.hourlyRate)} / hour
+                {selectedPackage.mic} &bull; {formatINR(selectedPackage.hourlyRate)} / hour
               </span>
             </div>
 
@@ -570,7 +633,7 @@ export function BookingWizard({
               {DURATION_OPTIONS.map((hrs) => {
                 const amt = calculateRecordingPricing(
                   hrs,
-                  paymentConfig.hourlyRate,
+                  selectedPackage.hourlyRate,
                   paymentConfig.taxPercent
                 ).subtotal;
                 const isSelected = durationHours === hrs;
@@ -669,18 +732,18 @@ export function BookingWizard({
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.35rem', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <button type="button" className="btn btn-secondary" onClick={() => setStep(2)}>
+            <button type="button" className="btn btn-secondary" onClick={() => setStep(3)}>
               &larr; Back
             </button>
-            <button type="button" className="btn btn-primary" disabled={!timeSlot} onClick={() => setStep(4)}>
+            <button type="button" className="btn btn-primary" disabled={!timeSlot} onClick={() => setStep(5)}>
               Continue to Details &rarr;
             </button>
           </div>
         </div>
       )}
 
-      {/* Recording Sessions Flow — Step 4: Details + Final Matching Summary */}
-      {service === 'Recording Sessions' && step === 4 && (
+      {/* Recording Sessions Flow — Step 5: Details + Final Matching Summary */}
+      {service === 'Recording Sessions' && step === 5 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
           {errorMsg && <div className="slot-notice" role="alert">{errorMsg}</div>}
 
@@ -738,8 +801,8 @@ export function BookingWizard({
           <div className="booking-summary-box">
             <strong>Final Booking &amp; Payment Summary</strong>
             <div className="upi-summary-row">
-              <span>Service</span>
-              <strong>Recording Sessions</strong>
+              <span>Package</span>
+              <strong>{selectedPackage.name} ({selectedPackage.mic})</strong>
             </div>
             <div className="upi-summary-row">
               <span>Date &amp; Time</span>

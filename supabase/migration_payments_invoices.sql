@@ -243,6 +243,10 @@ BEGIN
             NEW.paid_at := NULL;
         END IF;
 
+        IF NEW.service ILIKE '%beginner%' THEN
+            v_rate := 800;
+        END IF;
+
         NEW.hourly_rate := v_rate;
         NEW.subtotal_amount := ROUND(v_rate * NEW.duration_hours, 2);
         NEW.tax_percent := v_tax_pct;

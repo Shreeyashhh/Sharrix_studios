@@ -38,7 +38,7 @@ export function BookingPage() {
             Book Your Session
           </h1>
           <p style={{ maxWidth: '520px', margin: '0.6rem auto 0' }}>
-            Choose Recording Sessions (₹1,000/hour) to pick your date, duration, and hourly start time, or send a quick Enquiry.
+            Choose Recording Sessions to pick your date, duration, and hourly start time, or send a quick Enquiry.
           </p>
         </div>
 

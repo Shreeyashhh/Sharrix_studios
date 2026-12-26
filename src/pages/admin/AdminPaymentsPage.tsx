@@ -12,6 +12,7 @@ import {
   buildDirectMessageUrl,
   buildPaymentLinkWhatsAppUrl,
   buildPaymentReminderWhatsAppUrl,
+  buildQrOnlyWhatsAppUrl,
   getPaymentConfig,
   getStudioProfile,
 } from '../../lib/config';
@@ -31,6 +32,7 @@ import {
   verifyBookingPayment,
 } from '../../lib/supabase';
 import { IconCheck, IconClose, IconDownload, IconEye, IconMessage, IconSearch } from '../../components/Icons';
+import { PaymentQrModal } from '../../components/PaymentQrModal';
 
 export function AdminPaymentsPage() {
   const { showToast } = useToast();
@@ -55,6 +57,7 @@ export function AdminPaymentsPage() {
   // Post-verification Invoice Card
   const [issuedInvoice, setIssuedInvoice] = useState<InvoiceRecord | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [qrTarget, setQrTarget] = useState<BookingRecord | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -438,6 +441,32 @@ Status: ${issuedInvoice.payment_status}${signedLink ? `\n\nDownload PDF Invoice 
                               <IconMessage size={13} /><span>Send Link</span>
                             </a>
                             <a
+                              href={buildQrOnlyWhatsAppUrl({
+                                phone: b.customer_phone,
+                                customerName: b.customer_name,
+                                reference: b.reference,
+                                grandTotal: total,
+                                upiId: payCfg.upiId,
+                                studioName: studioInfo.name,
+                              })}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="a-btn a-btn-msg"
+                              style={{ padding: '0.35rem 0.62rem', fontSize: '0.74rem' }}
+                              title="Send scannable QR code directly to client WhatsApp"
+                            >
+                              Send QR
+                            </a>
+                            <button
+                              type="button"
+                              className="a-btn a-btn-ghost"
+                              style={{ padding: '0.35rem 0.54rem', fontSize: '0.74rem' }}
+                              onClick={() => setQrTarget(b)}
+                              title="Preview prefilled UPI QR code"
+                            >
+                              View QR
+                            </button>
+                            <a
                               href={reminderUrl}
                               target="_blank"
                               rel="noopener noreferrer"
@@ -633,6 +662,8 @@ Status: ${issuedInvoice.payment_status}${signedLink ? `\n\nDownload PDF Invoice 
           </div>
         </div>
       )}
+      {/* Prefilled UPI QR & Direct Link Modal */}
+      <PaymentQrModal booking={qrTarget} onClose={() => setQrTarget(null)} />
     </AdminLayout>
   );
 }

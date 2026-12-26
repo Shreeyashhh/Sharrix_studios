@@ -10,9 +10,10 @@ import { IconMessage } from './Icons';
 interface LayoutProps {
   children: React.ReactNode;
   alwaysScrolledHeader?: boolean;
+  sideRail?: React.ReactNode;
 }
 
-export function Layout({ children, alwaysScrolledHeader = false }: LayoutProps) {
+export function Layout({ children, alwaysScrolledHeader = false, sideRail }: LayoutProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [footerInView, setFooterInView] = useState(false);
   const footerSentinelRef = useRef<HTMLDivElement>(null);
@@ -44,6 +45,7 @@ export function Layout({ children, alwaysScrolledHeader = false }: LayoutProps) 
       <MobileDrawer isOpen={drawerOpen} onClose={() => setDrawerOpen(false)} />
 
       <div className="page-enter">{children}</div>
+      {sideRail}
 
       <div ref={footerSentinelRef}>
         <Footer />

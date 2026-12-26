@@ -57,7 +57,7 @@ export function AboutContactPage() {
               <Reveal variant="curtain">
                 <ParallaxFrame className="editorial-media portrait" intensity={24}>
                   <img
-                    src="/assets/booth.png"
+                    src="/assets/founder.jpeg"
                     alt="Siddhant Kandalkar — Founder"
                     loading="lazy"
                     decoding="async"

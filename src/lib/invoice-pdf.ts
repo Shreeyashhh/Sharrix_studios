@@ -1,4 +1,5 @@
 import type { InvoiceRecord } from './supabase';
+import { formatDurationLabel } from './booking-math';
 import { getStudioProfile } from './config';
 
 function formatPdfCurrency(amount: number): string {
@@ -128,16 +129,17 @@ export async function generateInvoicePdfBlob(invoice: InvoiceRecord): Promise<Bl
   doc.text(`Invoice Date: ${invoice.invoice_date}`, pageW - margin, 33.5, { align: 'right' });
   doc.text(`Booking ID: ${invoice.booking_reference}`, pageW - margin, 38.5, { align: 'right' });
 
-  // PAID status pill
-  const pillW = 24;
+  // Status pill (green for PAID, amber for PENDING/PARTIAL)
+  const isPaid = (invoice.payment_status || 'PAID').toUpperCase() === 'PAID';
+  const pillW = isPaid ? 24 : 28;
   const pillH = 6.5;
   const pillX = pageW - margin - pillW;
   const pillY = 42;
-  doc.setFillColor(...GREEN_BG);
+  doc.setFillColor(...(isPaid ? GREEN_BG : ([254, 243, 199] as [number, number, number])));
   doc.roundedRect(pillX, pillY, pillW, pillH, 3, 3, 'F');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
-  doc.setTextColor(...GREEN_TXT);
+  doc.setTextColor(...(isPaid ? GREEN_TXT : ([180, 106, 8] as [number, number, number])));
   doc.text(invoice.payment_status || 'PAID', pillX + pillW / 2, pillY + 4.4, { align: 'center' });
 
   // Hairline rule under header
@@ -194,7 +196,7 @@ export async function generateInvoicePdfBlob(invoice: InvoiceRecord): Promise<Bl
     rightBoxX + 5.5,
     y + 27
   );
-  const durLabel = `${invoice.duration_hours} ${invoice.duration_hours === 1 ? 'Hour' : 'Hours'}`;
+  const durLabel = invoice.duration_label || formatDurationLabel(invoice.duration_hours);
   doc.text(`Duration: ${durLabel}`, rightBoxX + 5.5, y + 32.5);
 
   // Itemised Pricing Table
@@ -230,13 +232,16 @@ export async function generateInvoicePdfBlob(invoice: InvoiceRecord): Promise<Bl
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(...MUTED);
+  const micSub = invoice.service_name.toLowerCase().includes('beginner')
+    ? 'Rode NT1 5th Gen suite'
+    : invoice.service_name.toLowerCase().includes('advance')
+    ? 'Neumann TLM 103 suite'
+    : 'Sharrix Studios';
+  doc.text(`${micSub} | ${invoice.session_date}`, colDescX, y + 13.8);
   doc.text(
-    `Neumann TLM 103 suite | ${invoice.session_date}`,
-    colDescX,
-    y + 13.8
-  );
-  doc.text(
-    `${invoice.session_time_slot} - ${invoice.session_end_time}`,
+    invoice.session_time_slot === 'Custom'
+      ? 'Custom Billing Entry'
+      : `${invoice.session_time_slot} - ${invoice.session_end_time}`,
     colDescX,
     y + 18
   );
@@ -387,9 +392,9 @@ export function triggerPdfDownload(blob: Blob, filename: string): void {
 }
 
 /**
- * Shares the actual A4 PDF invoice directly via Web Share API (mobile WhatsApp attachment)
- * when supported; otherwise downloads the PDF file locally AND opens WhatsApp pre-filled
- * with the invoice summary and 24h signed PDF link (when stored in Supabase).
+ * Directly opens the exact client's WhatsApp chat number (`wa.me/91{phone}?text=...`)
+ * pre-filled with invoice details + 24h signed PDF URL when stored in Supabase.
+ * When no hosted signed link exists yet, downloads the `.pdf` simultaneously so it can be attached in 1 tap.
  */
 export async function shareInvoicePdfToClient(params: {
   invoice: InvoiceRecord;
@@ -399,28 +404,9 @@ export async function shareInvoicePdfToClient(params: {
   whatsappUrl: string;
 }): Promise<'shared' | 'downloaded_and_opened' | 'cancelled'> {
   const filename = `${params.invoice.invoice_number}.pdf`;
-  const messageText = `Hello ${params.invoice.customer_name}, please find your official invoice (${params.invoice.invoice_number}) from ${params.studioName} attached as PDF.${params.signedUrl ? `\nDownload link (24h): ${params.signedUrl}` : ''}`;
-
-  if (typeof navigator !== 'undefined' && typeof File !== 'undefined' && navigator.share && navigator.canShare) {
-    try {
-      const pdfFile = new File([params.pdfBlob], filename, { type: 'application/pdf' });
-      if (navigator.canShare({ files: [pdfFile] })) {
-        await navigator.share({
-          title: `Invoice ${params.invoice.invoice_number} — ${params.studioName}`,
-          text: messageText,
-          files: [pdfFile],
-        });
-        return 'shared';
-      }
-    } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') {
-        return 'cancelled';
-      }
-      // Fall through to desktop download + WhatsApp
-    }
+  if (!params.signedUrl) {
+    triggerPdfDownload(params.pdfBlob, filename);
   }
-
-  triggerPdfDownload(params.pdfBlob, filename);
   window.open(params.whatsappUrl, '_blank', 'noopener,noreferrer');
   return 'downloaded_and_opened';
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
-import { AudioPlayer } from '../components/AudioPlayer';
+import { FanCarousel } from '../components/FanCarousel';
 import { ReviewsSlider } from '../components/ReviewsSlider';
 import { Reveal } from '../components/Reveal';
 import { SectionIndex, SectionItem } from '../components/SectionIndex';
@@ -21,21 +21,31 @@ const CORE_SERVICES = [
   {
     num: '01',
     title: 'Recording Sessions',
-    meta: '₹1,000 / Hour',
-    tagline: 'Neumann TLM 103 vocal & instrument tracking',
-    desc: 'Step into an acoustically treated booth built for emotional, noise-free takes. Track singles, covers, voiceovers, and acoustic layers with real-time engineer guidance—and leave with clean, organized 24-bit stems ready for the mix.',
-    specs: ['₹1,000 per hour', 'Neumann TLM 103', 'Treated vocal booth', '24-bit / 96kHz WAV'],
+    meta: 'STUDIO-GRADE CAPTURE',
+    tagline: 'High quality vocal & instrument tracking',
+    desc: 'Step into an acoustically treated booth built for seamless takes. Track singles, covers, voiceovers, and acoustic layers with real-time engineer guidance—and leave with clean, organized 24-bit stems ready for the mix.',
+    specs: [
+      'Neumann TLM 103/ Rode NT1 5gen',
+      'Acoustically Treated Booth',
+      'Real-time engineer guidance',
+      'High Quality 24-bit / 96kHz WAV',
+    ],
     actionLabel: 'Book Session',
     actionMode: 'Recording Sessions',
     featured: true,
   },
   {
     num: '02',
-    title: 'Music Production',
-    meta: 'Custom Scope',
-    tagline: 'From a rough voice note to a finished arrangement',
-    desc: 'Bring a hummed melody, lyrics, or a reference mood. We shape harmony, drums, live-feeling textures, and modern sound design around your vocal range so every section hits with intention and commercial polish.',
-    specs: ['Original arrangements', 'Bespoke sound design', 'Vocal & chord direction', 'Full multi-track stems'],
+    title: 'Music Production, BGM & Ad Jingles',
+    meta: 'RELEASE-READY SOUND',
+    tagline: 'From a simple voice note to a finished song, film score, or brand jingle',
+    desc: 'Bring a hummed melody, lyrics, a reference mood, or a video cut. At our Pune studio, we create original music, drums, custom sound design, catchy ad jingles, and cinematic BGM tailored to your voice, brand, or story—so every track and scene sounds clear, emotional, and ready for release.',
+    specs: [
+      'Original music production songs & Catchy ad jingles',
+      'BGM & Sound Design',
+      'Scratch idea to final track',
+      'Industry-standard output',
+    ],
     actionLabel: 'Enquire',
     actionMode: 'Enquiry',
     featured: false,
@@ -43,10 +53,15 @@ const CORE_SERVICES = [
   {
     num: '03',
     title: 'Mix & Master',
-    meta: 'Release Ready',
-    tagline: 'Translation across earbuds, cars & club rigs',
-    desc: 'Surgical EQ, controlled low-end, natural pitch alignment, and balanced stereo depth. Every master is loudness-tuned to Spotify, Apple Music, and YouTube targets without sacrificing punch or headroom.',
-    specs: ['Dynamic EQ & tone', 'Natural vocal tuning', 'Wide stereo imaging', 'LUFS streaming master'],
+    meta: 'STEREO & IMMERSIVE',
+    tagline: 'From earbuds & club rigs to 5.1 cinema & Dolby Atmos',
+    desc: 'Surgical EQ, tight low-end, natural vocal alignment, and immersive spatial depth. Delivered loudness-ready for Spotify, Apple Music, YouTube, OTT, and theatrical cinema—preserving punch, clarity, and dynamic headroom.',
+    specs: [
+      'Stereo song mixing & vocal polish',
+      '5.1 Surround & Dolby Atmos for film',
+      'Streaming loudness masters (LUFS)',
+      'Theatrical & OTT delivery ready',
+    ],
     actionLabel: 'Enquire',
     actionMode: 'Enquiry',
     featured: false,
@@ -96,9 +111,7 @@ export function HomePage() {
   }, []);
 
   return (
-    <Layout>
-      <SectionIndex items={SECTION_ITEMS} />
-
+    <Layout sideRail={<SectionIndex items={SECTION_ITEMS} />}>
       <main className="page-main">
         {/* 1. MONUMENTAL FULL-SCREEN HERO */}
         <section className="hero-editorial hero-centered" id="home">
@@ -126,8 +139,8 @@ export function HomePage() {
               </h1>
 
               <p className="hero-lead hero-lead-wide hero-fade" style={{ animationDelay: '0.44s' }}>
-                Music production, Neumann TLM 103 recording, audio academics, and worldwide
-                distribution, crafted in Pune.
+                An ultimate creative hub for music production, film post-production, audio
+                recording, academics &amp; global distribution crafted in Pune.
               </p>
 
               <div className="hero-cta-row hero-fade" style={{ animationDelay: '0.56s' }}>
@@ -145,16 +158,16 @@ export function HomePage() {
 
               <div className="hero-meta-strip hero-fade" style={{ animationDelay: '0.68s' }}>
                 <div className="hero-meta-item">
-                  <span className="hero-meta-value">TLM 103</span>
-                  <span className="hero-meta-label">Vocal Chain</span>
+                  <span className="hero-meta-value">No. 1</span>
+                  <span className="hero-meta-label">Top studio in PCMC</span>
                 </div>
                 <div className="hero-meta-item">
-                  <span className="hero-meta-value">100+</span>
-                  <span className="hero-meta-label">Releases</span>
+                  <span className="hero-meta-value">250+</span>
+                  <span className="hero-meta-label">Positive Reviews</span>
                 </div>
                 <div className="hero-meta-item">
                   <span className="hero-meta-value">Pune</span>
-                  <span className="hero-meta-label">Thergaon</span>
+                  <span className="hero-meta-label">Pimpri Chinchwad</span>
                 </div>
               </div>
             </div>
@@ -166,14 +179,15 @@ export function HomePage() {
           <div className="container">
             <div className="section-header-row">
               <div className="section-header-stack">
-                <Reveal><span className="eyebrow">Services</span></Reveal>
+                <Reveal><span className="eyebrow">Popular Services</span></Reveal>
                 <Reveal variant="mask" delay={80}>
-                  <h2 className="section-title">Everything your record needs.</h2>
+                  <h2 className="section-title">Everything your story needs.</h2>
                 </Reveal>
                 <Reveal delay={130}>
                   <p className="section-subtitle">
-                    Honest hourly rates, calibrated acoustics, and an engineering workflow focused
-                    on taking your idea from the first take to global streaming.
+                    Acoustically treated rooms, and a seamless workflow engineered. Whether you’re
+                    tracking an anthem or locking in immersive film post-production, we deliver
+                    industry-standard audio built for global streaming.
                   </p>
                 </Reveal>
               </div>
@@ -221,17 +235,23 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* 3. SELECTED STUDIO FEATURE */}
+        {/* 3. LISTENING ROOM — Fan Carousel */}
         <section className="section surface-soft section-layered" id="listen">
-          <div className="container">
+          <div className="container-wide">
             <div className="section-header-center">
               <Reveal><span className="eyebrow center">Listening Room</span></Reveal>
               <Reveal variant="mask" delay={80}>
-                <h2 className="section-title">Selected Studio Cuts</h2>
+                <h2 className="section-title">Tracks That Grew With Us</h2>
+              </Reveal>
+              <Reveal delay={130}>
+                <p className="section-subtitle" style={{ margin: '0.55rem auto 0' }}>
+                  Sample showcase featuring Seedhe Maut classics — hover to pause, swipe or use
+                  arrow keys to explore.
+                </p>
               </Reveal>
             </div>
-            <Reveal delay={120}>
-              <AudioPlayer />
+            <Reveal delay={140}>
+              <FanCarousel />
             </Reveal>
           </div>
         </section>

@@ -12,6 +12,9 @@ import { HomePage } from './pages/HomePage';
 const ServicesPage = lazy(() =>
   import('./pages/ServicesPage').then((m) => ({ default: m.ServicesPage }))
 );
+const ServiceDetailPage = lazy(() =>
+  import('./pages/ServiceDetailPage').then((m) => ({ default: m.ServiceDetailPage }))
+);
 const AcademicsPage = lazy(() =>
   import('./pages/AcademicsPage').then((m) => ({ default: m.AcademicsPage }))
 );
@@ -103,6 +106,7 @@ export function App() {
               {/* Public routes */}
               <Route path="/" element={<HomePage />} />
               <Route path="/services" element={<ServicesPage />} />
+              <Route path="/services/:slug" element={<ServiceDetailPage />} />
               <Route path="/academics" element={<AcademicsPage />} />
               <Route path="/distribution" element={<DistributionPage />} />
               <Route path="/gallery" element={<GalleryPage />} />

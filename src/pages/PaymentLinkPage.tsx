@@ -47,9 +47,8 @@ export function PaymentLinkPage() {
       businessName,
       amount,
       bookingRef: reference,
-      note: `Sharrix ${reference}${durationHours ? ` (${durationHours}h)` : ''}`,
     });
-  }, [upiId, businessName, amount, reference, durationHours]);
+  }, [upiId, businessName, amount, reference]);
 
   // Immediately redirect to the pre-filled UPI app URI as soon as the link opens on mobile
   useEffect(() => {
@@ -159,12 +158,29 @@ export function PaymentLinkPage() {
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
-                style={{ width: '100%', marginBottom: '1.35rem' }}
+                style={{ width: '100%', marginBottom: '0.9rem' }}
                 onClick={handleCopyUpi}
               >
                 <IconCopy size={14} />
                 <span>{copied ? 'UPI ID Copied!' : `Copy UPI ID (${upiId})`}</span>
               </button>
+
+              <div
+                style={{
+                  background: 'var(--bg-soft)',
+                  border: '1px solid var(--line)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: '0.6rem 0.75rem',
+                  fontSize: '0.72rem',
+                  fontFamily: 'monospace',
+                  wordBreak: 'break-all',
+                  color: 'var(--ink-muted)',
+                  textAlign: 'left',
+                  marginBottom: '1.25rem',
+                }}
+              >
+                {upiUri}
+              </div>
 
               <div
                 className="booking-summary-box"

@@ -92,6 +92,7 @@ export interface InvoiceRecord {
   session_time_slot: string;
   session_end_time: string;
   duration_hours: number;
+  duration_label?: string;
   hourly_rate: number;
   subtotal_amount: number;
   tax_percent: number;
@@ -168,15 +169,31 @@ export interface AdminSession {
 
 export const DEFAULT_SERVICES: ServiceItemRecord[] = [
   {
-    id: 'srv_1',
+    id: 'srv_3',
     number: '01',
+    title: 'Music Production',
+    intro: 'Original arrangements, beats & modern soundscapes.',
+    description:
+      'From lyrics, melodies, or voice notes, we craft full arrangements, synthesis, and release-ready instrumentals built around your artistic identity.',
+    features: [
+      'Custom beat & arrangement',
+      'Modern sound design & synths',
+      'Song structure & direction',
+      'Full multi-track stems export',
+    ],
+    is_popular: false,
+    is_active: true,
+  },
+  {
+    id: 'srv_1',
+    number: '02',
     title: 'Recording Sessions',
-    intro: '₹1,000 / hour — Neumann TLM 103 vocal & instrument tracking.',
+    intro: 'From ₹800 / hour — Rode NT1 5th Gen & Neumann TLM 103 suites.',
     description:
       'Reserve our acoustically treated recording suite by the hour with transparent pricing. Ideal for singles, covers, voiceovers, podcasts, and guided vocal performances.',
     features: [
-      '₹1,000 per hour flat rate',
-      'Neumann TLM 103 condenser mic',
+      'Beginner: Rode NT1 5th Gen (₹800/hr)',
+      'Advance: Neumann TLM 103 (₹1,000/hr)',
       'Acoustically isolated vocal booth',
       '24-bit / 96kHz WAV exports',
     ],
@@ -185,7 +202,7 @@ export const DEFAULT_SERVICES: ServiceItemRecord[] = [
   },
   {
     id: 'srv_2',
-    number: '02',
+    number: '03',
     title: 'Mix & Master',
     intro: 'Industry-standard balance, clarity & streaming loudness.',
     description:
@@ -195,22 +212,6 @@ export const DEFAULT_SERVICES: ServiceItemRecord[] = [
       'Vocal cleaning & pitch alignment',
       'Stereo imaging & spatial width',
       'Streaming loudness optimization (LUFS)',
-    ],
-    is_popular: false,
-    is_active: true,
-  },
-  {
-    id: 'srv_3',
-    number: '03',
-    title: 'Custom Production',
-    intro: 'Original arrangements, beats & modern soundscapes.',
-    description:
-      'From lyrics, melodies, or voice notes, we craft full arrangements, synthesis, and release-ready instrumentals built around your artistic identity.',
-    features: [
-      'Custom beat & arrangement',
-      'Modern sound design & synths',
-      'Song structure & direction',
-      'Full multi-track stems export',
     ],
     is_popular: false,
     is_active: true,
@@ -633,6 +634,7 @@ export async function createBooking(input: {
   time_slot: string;
   duration?: string;
   duration_hours?: number;
+  hourly_rate?: number;
   customer_name: string;
   customer_phone: string;
   customer_email?: string;
@@ -645,7 +647,9 @@ export async function createBooking(input: {
     : parseDurationHours(input.duration);
   const durationLabel = formatDurationLabel(hours);
   const payCfg = await fetchPaymentConfigRemote();
-  const pricing = calculateRecordingPricing(hours, payCfg.hourlyRate, payCfg.taxPercent);
+  const effectiveRate =
+    input.hourly_rate && input.hourly_rate > 0 ? input.hourly_rate : payCfg.hourlyRate;
+  const pricing = calculateRecordingPricing(hours, effectiveRate, payCfg.taxPercent);
   const reference = input.reference || generateBookingReference(input.booking_date);
 
   const todayStr = new Date().toISOString().split('T')[0];
@@ -938,15 +942,22 @@ export async function getAllPayments(): Promise<PaymentRecord[]> {
 }
 
 export async function getAllInvoices(): Promise<InvoiceRecord[]> {
+  const local = getLocalInvoices();
   const sb = await getSupabase();
   if (sb) {
     const { data, error } = await sb
       .from('invoices')
       .select('*')
       .order('created_at', { ascending: false });
-    if (!error && data) return data as InvoiceRecord[];
+    if (!error && data) {
+      // Merge locally created custom invoices (prefixed cinv_) with Supabase invoices
+      const customOnly = local.filter((i) => i.id.startsWith('cinv_'));
+      return [...customOnly, ...(data as InvoiceRecord[])].sort(
+        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
+    }
   }
-  return getLocalInvoices();
+  return local;
 }
 
 export async function getInvoiceByBookingId(bookingId: string): Promise<InvoiceRecord | null> {
@@ -1165,6 +1176,7 @@ export async function rejectBookingPayment(params: {
  * and save the storage path on the invoice record.
  */
 export async function storeInvoicePdf(invoice: InvoiceRecord, blob: Blob): Promise<string | null> {
+  if (invoice.id.startsWith('cinv_')) return null;
   const sb = await getSupabase();
   if (!sb) return null;
 
@@ -1199,7 +1211,7 @@ export async function getSignedInvoiceUrl(storagePath: string): Promise<string |
 export async function markInvoiceResent(invoiceId: string): Promise<void> {
   const now = new Date().toISOString();
   const sb = await getSupabase();
-  if (sb) {
+  if (sb && !invoiceId.startsWith('cinv_')) {
     const { data } = await sb.from('invoices').select('resent_count').eq('id', invoiceId).single();
     const count = ((data?.resent_count as number) || 0) + 1;
     await sb
@@ -1208,14 +1220,98 @@ export async function markInvoiceResent(invoiceId: string): Promise<void> {
       .eq('id', invoiceId);
     return;
   }
-
-  const invoices = getLocalInvoices();
-  const idx = invoices.findIndex((i) => i.id === invoiceId);
+  const list = getLocalInvoices();
+  const idx = list.findIndex((i) => i.id === invoiceId);
   if (idx !== -1) {
-    invoices[idx].resent_count = (invoices[idx].resent_count || 0) + 1;
-    invoices[idx].last_resent_at = now;
-    saveLocalInvoices(invoices);
+    list[idx].resent_count = (list[idx].resent_count || 0) + 1;
+    list[idx].last_resent_at = now;
+    saveLocalInvoices(list);
   }
+}
+
+export async function createCustomInvoice(input: {
+  invoice_number?: string;
+  invoice_date?: string;
+  customer_name: string;
+  customer_phone: string;
+  customer_email?: string;
+  service_name: string;
+  session_date?: string;
+  session_time_slot?: string;
+  session_end_time?: string;
+  duration_hours: number;
+  duration_label?: string;
+  hourly_rate: number;
+  tax_percent?: number;
+  amount_paid?: number;
+  transaction_reference?: string;
+  payment_status?: string;
+  booking_reference?: string;
+}): Promise<InvoiceRecord> {
+  const now = new Date().toISOString();
+  const today = now.split('T')[0];
+  const payCfg = getPaymentConfig();
+  const year = new Date().getFullYear();
+
+  const rawCounters = localStorage.getItem(STORAGE_KEYS.INVOICE_COUNTERS);
+  const counters: Record<string, number> = rawCounters ? JSON.parse(rawCounters) : {};
+  const nextSeq = (counters[String(year)] || 0) + 1;
+  counters[String(year)] = nextSeq;
+  localStorage.setItem(STORAGE_KEYS.INVOICE_COUNTERS, JSON.stringify(counters));
+
+  const qty = Math.max(1 / 60, Number(input.duration_hours) || 1);
+  const rate = Math.max(0, Number(input.hourly_rate) || 0);
+  const taxPct = Math.max(0, Math.min(100, Number(input.tax_percent) || 0));
+  const subtotal = Math.round(qty * rate * 100) / 100;
+  const taxAmount = Math.round(subtotal * (taxPct / 100) * 100) / 100;
+  const total = Math.round((subtotal + taxAmount) * 100) / 100;
+  const status = (input.payment_status || 'PAID').toUpperCase();
+  const amountPaid =
+    input.amount_paid !== undefined && Number.isFinite(input.amount_paid)
+      ? Math.max(0, Math.round(input.amount_paid * 100) / 100)
+      : status === 'PAID'
+      ? total
+      : 0;
+
+  const invNumber =
+    (input.invoice_number || '').trim().toUpperCase() ||
+    generateInvoiceNumber(`${payCfg.invoicePrefix || 'SHX-INV'}-C`, nextSeq, year);
+
+  const invoice: InvoiceRecord = {
+    id: `cinv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    invoice_number: invNumber,
+    booking_id: `custom_${Date.now()}`,
+    payment_id: `custom_pay_${Date.now()}`,
+    booking_reference: (input.booking_reference || '').trim() || `CUSTOM-${String(nextSeq).padStart(3, '0')}`,
+    invoice_date: input.invoice_date || today,
+    customer_name: input.customer_name.trim(),
+    customer_phone: input.customer_phone.trim(),
+    customer_email: (input.customer_email || '').trim() || null,
+    service_name: input.service_name.trim() || 'Custom Studio Service',
+    session_date: input.session_date || today,
+    session_time_slot: input.session_time_slot || 'Custom',
+    session_end_time: input.session_end_time || 'Custom',
+    duration_hours: Math.round(qty * 1000) / 1000,
+    duration_label: input.duration_label || formatDurationLabel(qty),
+    hourly_rate: rate,
+    subtotal_amount: subtotal,
+    tax_percent: taxPct,
+    tax_amount: taxAmount,
+    total_amount: total,
+    amount_paid: amountPaid,
+    transaction_reference: (input.transaction_reference || '').trim() || 'MANUAL / CUSTOM',
+    payment_status: status,
+    storage_path: null,
+    pdf_generated_at: now,
+    resent_count: 0,
+    last_resent_at: null,
+    created_at: now,
+  };
+
+  const list = getLocalInvoices();
+  list.unshift(invoice);
+  saveLocalInvoices(list);
+  return invoice;
 }
 
 // ====================================================================

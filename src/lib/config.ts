@@ -1,4 +1,4 @@
-import { DEFAULT_HOURLY_RATE } from './booking-math';
+import { buildUpiUri, DEFAULT_HOURLY_RATE } from './booking-math';
 
 export interface PaymentConfig {
   upiId: string;
@@ -70,9 +70,9 @@ export const DEFAULT_STUDIO: StudioProfile = {
     'Ground Floor, Shri Hari Niwas, RNB School Road, Pawar Nagar, Samarth Colony, Thergaon, Pimpri-Chinchwad, Maharashtra – 411033',
   mapsUrl: 'https://maps.google.com/?q=Sharrix+Studios+Thergaon+Pimpri-Chinchwad',
   directionsUrl:
-    'https://www.google.com/maps/dir//Thergaon,+Pimpri-Chinchwad,+Maharashtra+411033',
+    'https://www.google.com/maps/dir/18.6305786,73.7544707/Sharrix+Studios,+RNB+School+Rd,+Pawar+Nagar,+Samarth+Colony,+Thergaon,+Pimpri-Chinchwad,+Maharashtra+411033/@18.6229332,73.7360171,15z/data=!4m8!4m7!1m0!1m5!1m1!1s0x3bc2c1c8734bbbcf:0xf698b89c88c7f64e!2m2!1d73.7755141!2d18.6071799?entry=ttu&g_ep=EgoyMDI2MTIxNi4wIKXMDSoASAFQAw%3D%3D',
   mapEmbedUrl:
-    'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3781.365416248317!2d73.7820!3d18.6015!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3bc2b9a7fbffffff%3A0x1234567890abcdef!2sThergaon%2C%20Pimpri-Chinchwad%2C%20Maharashtra%20411033!5e0!3m2!1sen!2sin!4v1700000000000!5m2!1sen!2sin',
+    'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3781.2642733862435!2d73.77294247614321!3d18.607179482503927!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3bc2c1c8734bbbcf%3A0xf698b89c88c7f64e!2sSharrix%20Studios!5e0!3m2!1sen!2sin!4v1798109873731!5m2!1sen!2sin',
   timeSlots: [
     '10:00 AM',
     '11:00 AM',
@@ -155,10 +155,58 @@ export function buildDirectMessageUrl(phone: string, text?: string): string {
   return text ? `${base}?text=${encodeURIComponent(text)}` : base;
 }
 
+export function isLocalHostOrigin(): boolean {
+  if (typeof window === 'undefined' || !window.location?.hostname) return false;
+  const host = window.location.hostname.toLowerCase();
+  return host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0' || host.endsWith('.local');
+}
+
+/**
+ * Public HTTPS QR code image URL encoding the exact UPI payment URI.
+ * Opens reliably on any client phone inside WhatsApp even while admin runs on localhost!
+ */
+export function buildPublicQrImageUrl(upiUri: string): string {
+  return `https://api.qrserver.com/v1/create-qr-code/?size=520x520&margin=16&color=342A23&bgcolor=FFFFFF&data=${encodeURIComponent(upiUri)}`;
+}
+
 /**
  * Generates a clickable HTTPS payment launcher link (safe & tappable in WhatsApp)
  * that auto-opens the client's UPI app with the studio UPI ID and exact amount prefilled.
  */
+export function buildQrOnlyWhatsAppUrl(params: {
+  phone: string;
+  customerName: string;
+  reference: string;
+  grandTotal: number;
+  upiId?: string;
+  studioName?: string;
+}): string {
+  const upiId = (params.upiId || getPaymentConfig().upiId || '7507726146@okbizaxis').trim();
+  const studioName = params.studioName || getStudioProfile().name;
+  const formattedAmt = `₹${Number(params.grandTotal).toLocaleString('en-IN', {
+    minimumFractionDigits: params.grandTotal % 1 !== 0 ? 2 : 0,
+    maximumFractionDigits: 2,
+  })}`;
+  const upiUri = buildUpiUri({
+    upiId,
+    businessName: studioName,
+    amount: params.grandTotal,
+    bookingRef: params.reference,
+  });
+  const qrImageUrl = buildPublicQrImageUrl(upiUri);
+  const message = `Hello ${params.customerName},
+Here is your UPI QR Code for ${studioName} Booking ${params.reference} (${formattedAmt}):
+
+QR Code Image:
+${qrImageUrl}
+
+Direct UPI Link (auto-filled ${formattedAmt}):
+${upiUri}
+
+UPI ID: ${upiId}`;
+  return buildDirectMessageUrl(params.phone, message);
+}
+
 export function buildHostedPaymentUrl(params: {
   reference: string;
   amount: number;
@@ -207,16 +255,25 @@ export function buildPaymentLinkWhatsAppUrl(params: {
     minimumFractionDigits: params.grandTotal % 1 !== 0 ? 2 : 0,
     maximumFractionDigits: 2,
   })}`;
-  const payUrl = buildHostedPaymentUrl({
-    reference: params.reference,
+  const upiUri = buildUpiUri({
+    upiId,
+    businessName: studioName,
     amount: params.grandTotal,
-    customerName: params.customerName,
-    service: params.service,
-    bookingDate: params.bookingDate,
-    timeSlot: params.timeSlot,
-    durationHours: params.durationHours,
-    hourlyRate: params.hourlyRate,
+    bookingRef: params.reference,
   });
+  const qrImageUrl = buildPublicQrImageUrl(upiUri);
+  const payUrl = isLocalHostOrigin()
+    ? ''
+    : buildHostedPaymentUrl({
+        reference: params.reference,
+        amount: params.grandTotal,
+        customerName: params.customerName,
+        service: params.service,
+        bookingDate: params.bookingDate,
+        timeSlot: params.timeSlot,
+        durationHours: params.durationHours,
+        hourlyRate: params.hourlyRate,
+      });
 
   const message = `Hello ${params.customerName},
 Your ${params.service} booking at ${studioName} is received!
@@ -226,8 +283,11 @@ Date: ${params.bookingDate}
 Time: ${params.timeSlot} – ${params.endTime} (${params.durationLabel})
 Grand Total: ${formattedAmt}
 
-Tap the link below to open your UPI app with the exact amount (${formattedAmt}) auto-filled:
-${payUrl}
+Direct UPI Payment Link (auto-filled ${formattedAmt}):
+${upiUri}
+
+View Scannable UPI QR Code (works on any phone):
+${qrImageUrl}${payUrl ? `\n\nPayment Page:\n${payUrl}` : ''}
 
 UPI ID: ${upiId}
 
@@ -257,16 +317,25 @@ export function buildPaymentReminderWhatsAppUrl(params: {
     minimumFractionDigits: params.grandTotal % 1 !== 0 ? 2 : 0,
     maximumFractionDigits: 2,
   })}`;
-  const payUrl = buildHostedPaymentUrl({
-    reference: params.reference,
+  const upiUri = buildUpiUri({
+    upiId,
+    businessName: studioName,
     amount: params.grandTotal,
-    customerName: params.customerName,
-    service: params.service,
-    bookingDate: params.bookingDate,
-    timeSlot: params.timeSlot,
-    durationHours: params.durationHours,
-    hourlyRate: params.hourlyRate,
+    bookingRef: params.reference,
   });
+  const qrImageUrl = buildPublicQrImageUrl(upiUri);
+  const payUrl = isLocalHostOrigin()
+    ? ''
+    : buildHostedPaymentUrl({
+        reference: params.reference,
+        amount: params.grandTotal,
+        customerName: params.customerName,
+        service: params.service,
+        bookingDate: params.bookingDate,
+        timeSlot: params.timeSlot,
+        durationHours: params.durationHours,
+        hourlyRate: params.hourlyRate,
+      });
 
   const message = `Hello ${params.customerName},
 This is a friendly payment reminder from ${studioName} for your upcoming session.
@@ -276,8 +345,11 @@ Date: ${params.bookingDate}
 Time: ${params.timeSlot} – ${params.endTime} (${params.durationLabel})
 Pending Amount: ${formattedAmt}
 
-Tap here to pay instantly via UPI (auto-filled):
-${payUrl}
+Direct UPI Payment Link (auto-filled ${formattedAmt}):
+${upiUri}
+
+View Scannable UPI QR Code:
+${qrImageUrl}${payUrl ? `\n\nPayment Page:\n${payUrl}` : ''}
 
 UPI ID: ${upiId}
 

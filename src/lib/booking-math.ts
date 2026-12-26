@@ -3,6 +3,50 @@ export const DEFAULT_MIN_HOURS = 1;
 export const DEFAULT_MAX_HOURS = 8;
 export const DEFAULT_CLOSE_MINUTES = 24 * 60; // 12:00 AM midnight
 
+export type RecordingPackageId = 'beginner' | 'advance';
+
+export interface RecordingPackage {
+  id: RecordingPackageId;
+  name: string;
+  mic: string;
+  hourlyRate: number;
+  tagline: string;
+  features: string[];
+}
+
+export const RECORDING_PACKAGES: RecordingPackage[] = [
+  {
+    id: 'beginner',
+    name: 'Beginner Package',
+    mic: 'Rode NT1 5th Gen',
+    hourlyRate: 800,
+    tagline: 'Clean, crisp vocal tracking ideal for covers, demos & reels',
+    features: [
+      'Rode NT1 5th Gen condenser mic',
+      'Acoustically treated vocal booth',
+      'Guided recording take review',
+      '24-bit WAV raw vocal export',
+    ],
+  },
+  {
+    id: 'advance',
+    name: 'Advance Package',
+    mic: 'Neumann TLM 103',
+    hourlyRate: 1000,
+    tagline: 'Flagship broadcast clarity for singles, EPs & commercial releases',
+    features: [
+      'Neumann TLM 103 flagship mic',
+      'Isolated treated suite + monitoring',
+      'Performance & vocal direction',
+      '24-bit / 96kHz WAV export',
+    ],
+  },
+];
+
+export function getRecordingPackage(id?: string): RecordingPackage {
+  return RECORDING_PACKAGES.find((p) => p.id === id) || RECORDING_PACKAGES[1];
+}
+
 export interface BusyInterval {
   start_minutes: number;
   end_minutes: number;
@@ -50,8 +94,34 @@ export function formatMinutesToTime(totalMinutes: number): string {
 }
 
 export function formatDurationLabel(hours: number): string {
-  const safe = Math.max(1, Math.round(hours));
-  return `${safe} ${safe === 1 ? 'Hour' : 'Hours'}`;
+  const safe = Math.max(0.01, Number(hours) || 1);
+  const totalMinutes = Math.round(safe * 60);
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  if (h === 0) return `${m} Min`;
+  if (m === 0) return `${h} ${h === 1 ? 'Hour' : 'Hours'}`;
+  return `${h} ${h === 1 ? 'Hr' : 'Hrs'} ${m} Min`;
+}
+
+/**
+ * Parses flexible custom duration strings like "1:20", "1:30", "0:45", "1.5", or "3"
+ * into decimal hours plus a clean human label ("1 Hr 20 Min", "1 Hr 30 Min", etc.).
+ */
+export function parseCustomDuration(raw: string | number): { hours: number; label: string } {
+  const str = String(raw ?? '').trim();
+  const colonMatch = str.match(/^(\d{1,2})\s*:\s*(\d{1,2})$/);
+  if (colonMatch) {
+    const h = Math.max(0, parseInt(colonMatch[1], 10));
+    const m = Math.max(0, Math.min(59, parseInt(colonMatch[2], 10)));
+    const totalMinutes = Math.max(1, h * 60 + m);
+    const hours = totalMinutes / 60;
+    return { hours, label: formatDurationLabel(hours) };
+  }
+  const num = parseFloat(str.replace(/[^0-9.]/g, ''));
+  if (Number.isFinite(num) && num > 0) {
+    return { hours: num, label: formatDurationLabel(num) };
+  }
+  return { hours: 1, label: '1 Hour' };
 }
 
 export function parseDurationHours(duration?: string | number | null): number {
@@ -172,6 +242,7 @@ export function isValidUtr(utr: string): boolean {
 
 /**
  * Generates standard NPCI UPI intent URI compatible with GPay, PhonePe, Paytm, BHIM, etc.
+ * Format: upi://pay?pa=7507726146@okbizaxis&pn=Sharrix%20Studios&am=1000.00&cu=INR&tn=SX-20261231-VQBJ
  */
 export function buildUpiUri(params: {
   upiId: string;
@@ -181,16 +252,10 @@ export function buildUpiUri(params: {
   note?: string;
 }): string {
   const formattedAmount = (Number(params.amount) || 0).toFixed(2);
-  const note = params.note || `Sharrix Booking ${params.bookingRef}`;
-  const query = new URLSearchParams({
-    pa: params.upiId.trim(),
-    pn: params.businessName.trim() || 'Sharrix Studios',
-    am: formattedAmount,
-    cu: 'INR',
-    tn: note,
-    tr: params.bookingRef.trim(),
-  });
-  return `upi://pay?${query.toString().replace(/\+/g, '%20')}`;
+  const pa = params.upiId.trim();
+  const pn = encodeURIComponent(params.businessName.trim() || 'Sharrix Studios');
+  const tn = encodeURIComponent((params.note || params.bookingRef).trim());
+  return `upi://pay?pa=${pa}&pn=${pn}&am=${formattedAmount}&cu=INR&tn=${tn}`;
 }
 
 export function generateInvoiceNumber(prefix: string, seq: number, year?: number): string {

@@ -47,31 +47,29 @@ export function SectionIndex({ items }: SectionIndexProps) {
   const current = items[activeIdx];
 
   return (
-    <aside className="section-index" aria-label="Section index">
-      <div className="section-index-meta">
-        <span className="section-index-num">{current?.num}</span>
-        <span className="section-index-sep">/</span>
-        <span className="section-index-total">{String(items.length).padStart(2, '0')}</span>
+    <aside className="section-index" aria-label="Section navigation">
+      <span className="section-index-num">{current?.num}</span>
+      <div className="section-index-rail">
+        <div className="section-index-dots">
+          {items.map((item) => {
+            const isActive = item.id === activeId;
+            return (
+              <button
+                type="button"
+                key={item.id}
+                className={`section-index-dot${isActive ? ' active' : ''}`}
+                onClick={() => scrollToSection(item.id)}
+                aria-label={`Jump to ${item.label}`}
+                aria-current={isActive ? 'true' : undefined}
+              >
+                <span className="section-index-tooltip">{item.label}</span>
+                <span className="section-index-pip" />
+              </button>
+            );
+          })}
+        </div>
       </div>
-
-      <div className="section-index-dots">
-        {items.map((item) => {
-          const isActive = item.id === activeId;
-          return (
-            <button
-              type="button"
-              key={item.id}
-              className={`section-index-dot${isActive ? ' active' : ''}`}
-              onClick={() => scrollToSection(item.id)}
-              aria-label={`Jump to ${item.label}`}
-              title={item.label}
-            >
-              <span className="section-index-bar" />
-              <span className="section-index-label">{item.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      <span className="section-index-total">{String(items.length).padStart(2, '0')}</span>
     </aside>
   );
 }

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { Reveal } from '../components/Reveal';
 import { ParallaxFrame } from '../components/ParallaxFrame';
-import { IconCheck, IconMessage } from '../components/Icons';
+import { IconCheck, IconDownload, IconMessage } from '../components/Icons';
 import { buildDirectMessageUrl, getStudioProfile } from '../lib/config';
 import { createEnquiry } from '../lib/supabase';
 
@@ -173,13 +173,23 @@ export function AcademicsPage() {
                   producers, independent artists, and engineers ready to release commercial music.
                 </p>
               </div>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => jumpToEnquiry()}
-              >
-                Request Syllabus
-              </button>
+              <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                <a
+                  href="/Sharrix_Academics_Brochure.pdf"
+                  download="Sharrix_Academics_Brochure.pdf"
+                  className="btn btn-secondary"
+                >
+                  <IconDownload size={16} />
+                  <span>Download Brochure</span>
+                </a>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => jumpToEnquiry()}
+                >
+                  Request Syllabus
+                </button>
+              </div>
             </div>
 
             <div className="editorial-cards-grid">
