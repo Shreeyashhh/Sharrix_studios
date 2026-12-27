@@ -363,11 +363,16 @@ Please complete payment and share your UTR / transaction reference so we can con
 }
 
 export function getSupabaseConfig(): { url: string; anonKey: string } {
-  const envUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || '';
-  const envKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || '';
+  const envUrl = ((import.meta.env.VITE_SUPABASE_URL as string | undefined) || '').trim();
+  const envKey = ((import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || '').trim();
+  const storedUrl = (localStorage.getItem(STORAGE_KEYS.SUPABASE_URL) || '').trim();
+  const storedKey = (localStorage.getItem(STORAGE_KEYS.SUPABASE_KEY) || '').trim();
+  // Prefer valid stored override, otherwise fall back to build-time .env / Netlify env vars
+  const useStored =
+    Boolean(storedUrl && storedKey && storedUrl.startsWith('http') && storedKey.length > 20);
   return {
-    url: (localStorage.getItem(STORAGE_KEYS.SUPABASE_URL) || envUrl).trim(),
-    anonKey: (localStorage.getItem(STORAGE_KEYS.SUPABASE_KEY) || envKey).trim(),
+    url: useStored ? storedUrl : envUrl,
+    anonKey: useStored ? storedKey : envKey,
   };
 }
 

@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { adminSignIn, getAdminSession } from '../../lib/supabase';
+import { isSupabaseConfigured } from '../../lib/config';
 import { useAdminTheme } from '../../context/AdminThemeContext';
 import { IconMoon, IconSun } from '../../components/Icons';
 import '../../styles/admin.css';
@@ -8,7 +9,8 @@ import '../../styles/admin.css';
 export function AdminLoginPage() {
   const navigate = useNavigate();
   const { theme, toggleTheme } = useAdminTheme();
-  const [email, setEmail] = useState('admin@sharrixstudios.com');
+  const supabaseLive = isSupabaseConfigured();
+  const [email, setEmail] = useState(supabaseLive ? '' : 'admin@sharrixstudios.com');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -48,7 +50,12 @@ export function AdminLoginPage() {
             <Link to="/">
               <img src="/logo3.png" alt="Sharrix Studios" className="admin-login-logo" />
             </Link>
-            <span className="admin-tag">Studio Portal</span>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+              <span className="admin-tag">Studio Portal</span>
+              <span className={`status-pill ${supabaseLive ? 'confirmed' : 'pending'}`}>
+                {supabaseLive ? 'Supabase Connected' : 'Local Mode'}
+              </span>
+            </div>
             <h1 style={{ fontSize: '1.55rem', marginTop: '0.75rem', color: 'var(--a-text)' }}>
               Sign In
             </h1>
@@ -113,23 +120,31 @@ export function AdminLoginPage() {
             </button>
           </form>
 
-          <div
-            style={{
-              marginTop: '1.75rem',
-              paddingTop: '1.25rem',
-              borderTop: '1px solid var(--a-border)',
-              fontSize: '0.8rem',
-              color: 'var(--a-muted)',
-              textAlign: 'left',
-              lineHeight: 1.6,
-            }}
-          >
-            <strong style={{ color: 'var(--a-text)' }}>Demo Account</strong>
-            <br />
-            Email: <code>admin@sharrixstudios.com</code>
-            <br />
-            Password: <code>sharrix2026</code>
-          </div>
+          {!supabaseLive && (
+            <div
+              style={{
+                marginTop: '1.75rem',
+                paddingTop: '1.25rem',
+                borderTop: '1px solid var(--a-border)',
+                fontSize: '0.8rem',
+                color: 'var(--a-muted)',
+                textAlign: 'left',
+                lineHeight: 1.6,
+              }}
+            >
+              <strong style={{ color: 'var(--a-text)' }}>Local Mode Demo Account</strong>
+              <br />
+              Email: <code>admin@sharrixstudios.com</code>
+              <br />
+              Password: <code>sharrix2026</code>
+              <br />
+              <span style={{ fontSize: '0.75rem' }}>
+                To connect live Supabase, add <code>VITE_SUPABASE_URL</code> &amp;{' '}
+                <code>VITE_SUPABASE_ANON_KEY</code> to <code>.env</code> (local) or Netlify
+                Environment Variables and rebuild.
+              </span>
+            </div>
+          )}
 
           <div style={{ marginTop: '1.25rem' }}>
             <Link to="/" style={{ fontSize: '0.84rem', color: 'var(--a-muted)' }}>
