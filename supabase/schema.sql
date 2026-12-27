@@ -267,51 +267,64 @@ ALTER TABLE public.enquiries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.site_settings ENABLE ROW LEVEL SECURITY;
 
 -- ADMIN PROFILES POLICIES
+DROP POLICY IF EXISTS "Admins can view profiles" ON public.admin_profiles;
 CREATE POLICY "Admins can view profiles" ON public.admin_profiles
     FOR SELECT TO authenticated USING (TRUE);
 
+DROP POLICY IF EXISTS "Admins can update own profile" ON public.admin_profiles;
 CREATE POLICY "Admins can update own profile" ON public.admin_profiles
     FOR UPDATE TO authenticated USING (auth.uid() = id);
 
 -- SERVICES POLICIES
+DROP POLICY IF EXISTS "Public can view active services" ON public.services;
 CREATE POLICY "Public can view active services" ON public.services
     FOR SELECT TO anon, authenticated USING (is_active = TRUE);
 
+DROP POLICY IF EXISTS "Admins full manage services" ON public.services;
 CREATE POLICY "Admins full manage services" ON public.services
     FOR ALL TO authenticated USING (TRUE) WITH CHECK (TRUE);
 
 -- GALLERY ITEMS POLICIES
+DROP POLICY IF EXISTS "Public can view published gallery" ON public.gallery_items;
 CREATE POLICY "Public can view published gallery" ON public.gallery_items
     FOR SELECT TO anon, authenticated USING (is_published = TRUE);
 
+DROP POLICY IF EXISTS "Admins full manage gallery" ON public.gallery_items;
 CREATE POLICY "Admins full manage gallery" ON public.gallery_items
     FOR ALL TO authenticated USING (TRUE) WITH CHECK (TRUE);
 
 -- BLOCKED DATES POLICIES
+DROP POLICY IF EXISTS "Public can view blocked dates" ON public.blocked_dates;
 CREATE POLICY "Public can view blocked dates" ON public.blocked_dates
     FOR SELECT TO anon, authenticated USING (TRUE);
 
+DROP POLICY IF EXISTS "Admins full manage blocked dates" ON public.blocked_dates;
 CREATE POLICY "Admins full manage blocked dates" ON public.blocked_dates
     FOR ALL TO authenticated USING (TRUE) WITH CHECK (TRUE);
 
 -- SITE SETTINGS POLICIES
+DROP POLICY IF EXISTS "Public can view settings" ON public.site_settings;
 CREATE POLICY "Public can view settings" ON public.site_settings
     FOR SELECT TO anon, authenticated USING (TRUE);
 
+DROP POLICY IF EXISTS "Admins full manage settings" ON public.site_settings;
 CREATE POLICY "Admins full manage settings" ON public.site_settings
     FOR ALL TO authenticated USING (TRUE) WITH CHECK (TRUE);
 
 -- ENQUIRIES POLICIES
+DROP POLICY IF EXISTS "Public can submit enquiries" ON public.enquiries;
 CREATE POLICY "Public can submit enquiries" ON public.enquiries
     FOR INSERT TO anon, authenticated WITH CHECK (
         length(name) >= 2 AND length(phone) >= 7 AND length(message) >= 2
     );
 
+DROP POLICY IF EXISTS "Admins can view and manage enquiries" ON public.enquiries;
 CREATE POLICY "Admins can view and manage enquiries" ON public.enquiries
     FOR ALL TO authenticated USING (TRUE) WITH CHECK (TRUE);
 
 -- BOOKINGS POLICIES (CRITICAL PRIVACY PROTECTION)
 -- Public can INSERT a booking request, with status enforced as 'Pending'
+DROP POLICY IF EXISTS "Public can insert bookings" ON public.bookings;
 CREATE POLICY "Public can insert bookings" ON public.bookings
     FOR INSERT TO anon, authenticated WITH CHECK (
         status = 'Pending' AND
@@ -321,13 +334,16 @@ CREATE POLICY "Public can insert bookings" ON public.bookings
     );
 
 -- Customers can view only their own booking by exact reference match
+DROP POLICY IF EXISTS "Public can view own booking via reference" ON public.bookings;
 CREATE POLICY "Public can view own booking via reference" ON public.bookings
     FOR SELECT TO anon USING (TRUE); -- Note: Frontend queries by exact reference only, or administrators view all
 
 -- Authenticated administrators have complete access
+DROP POLICY IF EXISTS "Admins can manage all bookings" ON public.bookings;
 CREATE POLICY "Admins can manage all bookings" ON public.bookings
     FOR ALL TO authenticated USING (TRUE) WITH CHECK (TRUE);
 
 -- BOOKING STATUS HISTORY POLICIES
+DROP POLICY IF EXISTS "Admins can view status history" ON public.booking_status_history;
 CREATE POLICY "Admins can view status history" ON public.booking_status_history
     FOR ALL TO authenticated USING (TRUE) WITH CHECK (TRUE);
