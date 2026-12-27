@@ -9,7 +9,7 @@ import {
   saveStudioProfile,
   updateSupabaseConfig,
 } from '../../lib/config';
-import { fetchPaymentConfigRemote, savePaymentConfigRemote } from '../../lib/supabase';
+import { adminUpdatePassword, fetchPaymentConfigRemote, savePaymentConfigRemote } from '../../lib/supabase';
 
 export function AdminSettingsPage() {
   const { showToast } = useToast();
@@ -32,6 +32,12 @@ export function AdminSettingsPage() {
   const [directContact, setDirectContact] = useState(initialStudio.directContact);
   const [email, setEmail] = useState(initialStudio.email);
   const [address, setAddress] = useState(initialStudio.address);
+
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPasswords, setShowPasswords] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
 
   useEffect(() => {
     fetchPaymentConfigRemote().then((cfg) => {
@@ -86,6 +92,30 @@ export function AdminSettingsPage() {
     e.preventDefault();
     saveStudioProfile({ phone, directContact, email, address });
     showToast('Studio profile updated', 'success');
+  };
+
+  const handleChangePassword = async (e: FormEvent) => {
+    e.preventDefault();
+    if (newPassword !== confirmPassword) {
+      showToast('New password and confirmation do not match', 'error');
+      return;
+    }
+    if (newPassword.length < 8) {
+      showToast('New password must be at least 8 characters long', 'warning');
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      await adminUpdatePassword(currentPassword, newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      showToast('Password updated successfully', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not update password', 'error');
+    } finally {
+      setSavingPassword(false);
+    }
   };
 
   return (
@@ -228,6 +258,82 @@ export function AdminSettingsPage() {
               <textarea className="admin-textarea" rows={3} value={address} onChange={(e) => setAddress(e.target.value)} />
             </div>
             <button type="submit" className="a-btn a-btn-primary">Save Details</button>
+          </form>
+        </div>
+
+        {/* Security / Change Password Card */}
+        <div className="admin-card">
+          <div className="admin-card-header">
+            <h3 className="admin-card-title">Change Admin Password</h3>
+            <span className={`status-pill ${connected ? 'confirmed' : 'pending'}`}>
+              {connected ? 'Supabase Auth' : 'Local Mode'}
+            </span>
+          </div>
+          <form onSubmit={handleChangePassword}>
+            <div className="admin-form-group">
+              <label className="admin-form-label" htmlFor="pw-current">Current Password *</label>
+              <input
+                id="pw-current"
+                type={showPasswords ? 'text' : 'password'}
+                required
+                autoComplete="current-password"
+                className="admin-input"
+                placeholder="Enter current password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+              />
+            </div>
+            <div className="admin-form-group">
+              <label className="admin-form-label" htmlFor="pw-new">New Password (min 8 characters) *</label>
+              <input
+                id="pw-new"
+                type={showPasswords ? 'text' : 'password'}
+                required
+                minLength={8}
+                autoComplete="new-password"
+                className="admin-input"
+                placeholder="Enter new strong password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+              />
+            </div>
+            <div className="admin-form-group">
+              <label className="admin-form-label" htmlFor="pw-confirm">Confirm New Password *</label>
+              <input
+                id="pw-confirm"
+                type={showPasswords ? 'text' : 'password'}
+                required
+                minLength={8}
+                autoComplete="new-password"
+                className="admin-input"
+                placeholder="Re-enter new password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+              />
+            </div>
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                fontSize: '0.82rem',
+                color: 'var(--a-muted)',
+                marginBottom: '1rem',
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={showPasswords}
+                onChange={(e) => setShowPasswords(e.target.checked)}
+              />
+              <span>Show passwords</span>
+            </label>
+            <div>
+              <button type="submit" className="a-btn a-btn-primary" disabled={savingPassword}>
+                {savingPassword ? 'Updating Password...' : 'Update Password'}
+              </button>
+            </div>
           </form>
         </div>
       </div>

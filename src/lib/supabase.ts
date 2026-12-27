@@ -387,6 +387,25 @@ export async function savePaymentConfigRemote(config: PaymentConfig): Promise<vo
 // ====================================================================
 // AUTHENTICATION
 // ====================================================================
+const LOCAL_PW_HASH_KEY = 'sharrix_local_admin_pw_hash';
+
+async function sha256Hex(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function verifyLocalPassword(password: string): Promise<boolean> {
+  const storedHash = localStorage.getItem(LOCAL_PW_HASH_KEY);
+  if (!storedHash) {
+    return password === 'sharrix2026';
+  }
+  const candidate = await sha256Hex(password);
+  return candidate === storedHash;
+}
+
 export async function adminSignIn(
   email: string,
   password: string
@@ -398,14 +417,17 @@ export async function adminSignIn(
     return { session: data.session as unknown as AdminSession };
   }
 
-  if (
-    (email.toLowerCase() === 'admin@sharrixstudios.com' && password === 'sharrix2026') ||
-    (email.toLowerCase() === 'siddhant@sharrixstudios.com' && password === 'sharrix2026')
-  ) {
+  const lowerEmail = email.toLowerCase();
+  const isLocalAdminEmail =
+    lowerEmail === 'admin@sharrixstudios.com' ||
+    lowerEmail === 'siddhant@sharrixstudios.com' ||
+    lowerEmail === 'sharrixstudios@gmail.com';
+
+  if (isLocalAdminEmail && (await verifyLocalPassword(password))) {
     const mockSession: AdminSession = {
       user: {
         id: 'admin-local-master',
-        email: email.toLowerCase(),
+        email: lowerEmail,
         role: 'superadmin',
         user_metadata: { full_name: 'Siddhant Kandalkar' },
       },
@@ -417,8 +439,60 @@ export async function adminSignIn(
   }
 
   throw new Error(
-    'Invalid email or password. (In Local Mode, use admin@sharrixstudios.com / sharrix2026)'
+    'Invalid email or password. (In Local Mode, use admin@sharrixstudios.com and your current password)'
   );
+}
+
+/**
+ * Updates the currently signed-in admin's password.
+ * Verifies the current password first in both Supabase Auth and Local Mode.
+ */
+export async function adminUpdatePassword(
+  currentPassword: string,
+  newPassword: string
+): Promise<void> {
+  if (!currentPassword) {
+    throw new Error('Please enter your current password.');
+  }
+  if (newPassword.length < 8) {
+    throw new Error('New password must be at least 8 characters long.');
+  }
+  if (newPassword === currentPassword) {
+    throw new Error('New password must be different from your current password.');
+  }
+
+  const sb = await getSupabase();
+  if (sb) {
+    const {
+      data: { user },
+      error: userError,
+    } = await sb.auth.getUser();
+    if (userError || !user?.email) {
+      throw new Error('Please sign in again to change your password.');
+    }
+
+    const { error: reauthError } = await sb.auth.signInWithPassword({
+      email: user.email,
+      password: currentPassword,
+    });
+    if (reauthError) {
+      throw new Error('Current password is incorrect.');
+    }
+
+    const { error: updateError } = await sb.auth.updateUser({ password: newPassword });
+    if (updateError) {
+      throw new Error(updateError.message || 'Could not update password.');
+    }
+    return;
+  }
+
+  // Local Mode fallback (stores SHA-256 hash instead of plaintext)
+  const valid = await verifyLocalPassword(currentPassword);
+  if (!valid) {
+    throw new Error('Current password is incorrect.');
+  }
+  const nextHash = await sha256Hex(newPassword);
+  localStorage.setItem(LOCAL_PW_HASH_KEY, nextHash);
 }
 
 export async function adminSignOut(): Promise<void> {
