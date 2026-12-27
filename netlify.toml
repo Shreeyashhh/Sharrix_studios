@@ -2,6 +2,12 @@
   command = "npm run build"
   publish = "dist"
 
+# These values are public by design: Vite embeds them in the browser bundle.
+# The Supabase key is a publishable key (access is governed by row level security)
+# and the UPI details are shown to customers at payment. Never add real secrets here.
+[build.environment]
+  SECRETS_SCAN_OMIT_KEYS = "VITE_SUPABASE_ANON_KEY,VITE_STUDIO_UPI_ID,VITE_STUDIO_UPI_NAME"
+
 [[redirects]]
   from = "/*"
   to = "/index.html"
