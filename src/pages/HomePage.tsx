@@ -5,6 +5,7 @@ import { FanCarousel } from '../components/FanCarousel';
 import { ReviewsSlider } from '../components/ReviewsSlider';
 import { Reveal } from '../components/Reveal';
 import { SectionIndex, SectionItem } from '../components/SectionIndex';
+import { ConsentMapEmbed } from '../components/ConsentMapEmbed';
 import { useBookingModal } from '../context/BookingModalContext';
 import { getStudioProfile } from '../lib/config';
 import { IconArrowUpRight, IconMap, IconNavigation, IconPhone } from '../components/Icons';
@@ -307,14 +308,12 @@ export function HomePage() {
               </div>
 
               <Reveal variant="curtain" delay={140}>
-                <div className="location-map" style={{ height: '100%' }}>
-                  <iframe
-                    src={studio.mapEmbedUrl}
-                    title="Sharrix Studios Location Map"
-                    loading="lazy"
-                    referrerPolicy="no-referrer-when-downgrade"
-                  />
-                </div>
+                <ConsentMapEmbed
+                  src={studio.mapEmbedUrl}
+                  title="Sharrix Studios Location Map"
+                  mapsUrl={studio.mapsUrl}
+                  directionsUrl={studio.directionsUrl}
+                />
               </Reveal>
             </div>
           </div>

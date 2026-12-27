@@ -3,7 +3,11 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { ToastProvider } from './context/ToastContext';
 import { BookingModalProvider } from './context/BookingModalContext';
 import { AdminThemeProvider } from './context/AdminThemeContext';
+import { ConsentProvider } from './context/ConsentContext';
+import { PwaInstallProvider } from './context/PwaInstallContext';
 import { BookingModal } from './components/BookingModal';
+import { ConsentBanner } from './components/ConsentBanner';
+import { InstallPromptBanner } from './components/InstallPromptBanner';
 import { Preloader } from './components/Preloader';
 import { SmoothScroll } from './components/SmoothScroll';
 import { PageTransition } from './components/PageTransition';
@@ -96,13 +100,15 @@ function PageLoader() {
 export function App() {
   return (
     <ToastProvider>
-      <AdminThemeProvider>
-        <BookingModalProvider>
-          <Preloader />
-          <SmoothScroll />
-          <PageTransition />
-          <Suspense fallback={<PageLoader />}>
-            <Routes>
+      <ConsentProvider>
+        <PwaInstallProvider>
+          <AdminThemeProvider>
+            <BookingModalProvider>
+              <Preloader />
+              <SmoothScroll />
+              <PageTransition />
+              <Suspense fallback={<PageLoader />}>
+                <Routes>
               {/* Public routes */}
               <Route path="/" element={<HomePage />} />
               <Route path="/services" element={<ServicesPage />} />
@@ -146,11 +152,15 @@ export function App() {
               <Route path="/admin/settings.html" element={<Navigate to="/admin/settings" replace />} />
 
               <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </Suspense>
-          <BookingModal />
-        </BookingModalProvider>
-      </AdminThemeProvider>
+                </Routes>
+              </Suspense>
+              <BookingModal />
+              <ConsentBanner />
+              <InstallPromptBanner context="public" />
+            </BookingModalProvider>
+          </AdminThemeProvider>
+        </PwaInstallProvider>
+      </ConsentProvider>
     </ToastProvider>
   );
 }

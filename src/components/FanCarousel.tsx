@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { IconArrowUpRight, IconChevronLeft, IconChevronRight, IconClose } from './Icons';
+import { useConsent } from '../context/ConsentContext';
+import { IconArrowUpRight, IconChevronLeft, IconChevronRight, IconClose, IconSliders } from './Icons';
 
 const SAMPLE_EMBED_URL =
   'https://open.spotify.com/embed/track/0V38H9o9KqGkyoMI3GET9X?utm_source=generator&si=090688e3de944687';
@@ -113,6 +114,7 @@ interface FanCarouselProps {
 }
 
 export function FanCarousel({ tracks = SAMPLE_TRACKS }: FanCarouselProps) {
+  const { preferences, allowMediaEmbeds, openPreferences } = useConsent();
   const [activeIndex, setActiveIndex] = useState(2); // Center on Nanchaku
   const [isPaused, setIsPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -429,17 +431,47 @@ export function FanCarousel({ tracks = SAMPLE_TRACKS }: FanCarouselProps) {
               </button>
             </div>
 
-            <iframe
-              data-testid="embed-iframe"
-              title={`${playingTrack.title} Spotify Player`}
-              style={{ borderRadius: '12px', border: 'none', display: 'block' }}
-              src={playingTrack.embedUrl}
-              width="100%"
-              height="352"
-              allowFullScreen
-              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-              loading="lazy"
-            />
+            {preferences.mediaEmbeds ? (
+              <iframe
+                data-testid="embed-iframe"
+                title={`${playingTrack.title} Spotify Player`}
+                style={{ borderRadius: '12px', border: 'none', display: 'block' }}
+                src={playingTrack.embedUrl}
+                width="100%"
+                height="352"
+                allowFullScreen
+                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                loading="lazy"
+              />
+            ) : (
+              <div className="consent-embed-gate consent-embed-gate-modal">
+                <div className="consent-embed-gate-inner">
+                  <h3>Enable Spotify Player?</h3>
+                  <p>
+                    Spotify&apos;s embedded player loads external media and may set its own
+                    cookies. Enable <strong>Interactive Media Embeds</strong> to play right here, or
+                    open directly in Spotify.
+                  </p>
+                  <div className="consent-embed-actions">
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={allowMediaEmbeds}
+                    >
+                      Allow &amp; Play Here
+                    </button>
+                    <button
+                      type="button"
+                      className="consent-btn consent-btn-ghost"
+                      onClick={openPreferences}
+                    >
+                      <IconSliders size={13} />
+                      <span>Preferences</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
               <a

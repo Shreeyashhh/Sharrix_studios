@@ -34,3 +34,9 @@ node_modules/
 .env
 .env.local
 dist/
+node_modules/
+dist/
+.vscode/
+.env
+.env.*
+!.env.example

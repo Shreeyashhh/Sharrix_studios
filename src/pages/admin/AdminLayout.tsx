@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { adminSignOut, getAdminSession } from '../../lib/supabase';
 import { useAdminTheme } from '../../context/AdminThemeContext';
+import { InstallPromptBanner } from '../../components/InstallPromptBanner';
 import {
   IconCalendar,
   IconCheckCircle,
@@ -161,6 +162,7 @@ export function AdminLayout({ title, topbarRight, children }: AdminLayoutProps) 
           <div className="admin-container">{children}</div>
         </div>
       </div>
+      <InstallPromptBanner context="admin" />
     </div>
   );
 }

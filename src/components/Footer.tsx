@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom';
 import { getStudioProfile } from '../lib/config';
 import { useBookingModal } from '../context/BookingModalContext';
+import { useConsent } from '../context/ConsentContext';
 import { IconInstagram, IconLock, IconMapPin, IconMessage, IconPhone } from './Icons';
 
 export function Footer() {
   const studio = getStudioProfile();
   const { openBooking } = useBookingModal();
+  const { openPreferences } = useConsent();
 
   return (
     <footer className="site-footer">
@@ -109,6 +111,14 @@ export function Footer() {
               <Link to="/terms-and-conditions">Terms &amp; Conditions</Link>
               <span aria-hidden="true">&bull;</span>
               <Link to="/privacy-policy">Privacy Policy</Link>
+              <span aria-hidden="true">&bull;</span>
+              <button
+                type="button"
+                className="footer-legal-btn"
+                onClick={openPreferences}
+              >
+                Cookie Settings
+              </button>
             </nav>
             <Link to="/admin/login" className="minimal-admin-link">
               <IconLock size={12} />

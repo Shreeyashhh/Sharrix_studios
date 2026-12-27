@@ -63,7 +63,7 @@ export const DEFAULT_STUDIO: StudioProfile = {
   tagline: 'Same Game, Different Level',
   phone: '+91 7507726146',
   directContact: '917507726146',
-  email: 'contact@sharrixstudios.com',
+  email: 'sharrixstudios@gmail.com',
   instagram: 'sharrixstudios',
   instagramUrl: 'https://instagram.com/sharrixstudios',
   address:
@@ -119,6 +119,10 @@ export function getStudioProfile(): StudioProfile {
       return {
         ...DEFAULT_STUDIO,
         ...saved,
+        email:
+          !saved.email || saved.email === 'contact@sharrixstudios.com'
+            ? DEFAULT_STUDIO.email
+            : saved.email,
         directContact: saved.directContact || DEFAULT_STUDIO.directContact,
         payment: mergedPayment,
       };

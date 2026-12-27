@@ -60,7 +60,7 @@ VALUES
     "founder": "Siddhant Kandalkar",
     "phone": "+91 7507726146",
     "whatsapp": "917507726146",
-    "email": "contact@sharrixstudios.com",
+    "email": "sharrixstudios@gmail.com",
     "instagram": "sharrixstudios",
     "instagram_url": "https://instagram.com/sharrixstudios",
     "address_line1": "Ground Floor, Shri Hari Niwas, RNB School Road",

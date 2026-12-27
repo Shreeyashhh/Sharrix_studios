@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react';
 import { Layout } from '../components/Layout';
 import { Reveal } from '../components/Reveal';
 import { ParallaxFrame } from '../components/ParallaxFrame';
+import { ConsentMapEmbed } from '../components/ConsentMapEmbed';
 import { useToast } from '../context/ToastContext';
 import { buildDirectMessageUrl, getStudioProfile } from '../lib/config';
 import { createEnquiry } from '../lib/supabase';
@@ -170,14 +171,12 @@ export function AboutContactPage() {
                 </div>
               </div>
 
-              <div className="location-map">
-                <iframe
-                  src={studio.mapEmbedUrl}
-                  title="Sharrix Studios Location Map"
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                />
-              </div>
+              <ConsentMapEmbed
+                src={studio.mapEmbedUrl}
+                title="Sharrix Studios Location Map"
+                mapsUrl={studio.mapsUrl}
+                directionsUrl={studio.directionsUrl}
+              />
             </div>
           </div>
         </section>
